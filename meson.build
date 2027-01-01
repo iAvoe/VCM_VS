@@ -1,7 +1,7 @@
 project('vcm', 'cpp',
   default_options : ['buildtype=release', 'b_ndebug=if-release', 'cpp_std=c++17'],
   meson_version : '>=0.63.0',
-  version : '2.0.0'
+  version : '9.0.0'
 )
 
 # VapourSynth API 4 plugin exporting VapourSynthPluginInit2.

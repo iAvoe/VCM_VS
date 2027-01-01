@@ -193,14 +193,14 @@ jobs:
             sed -i 's/COMPILE_FLAGS "${FMA_FLAG}"/COMPILE_FLAGS "${AVX2_FLAG} ${FMA_FLAG}"/' "${FFTW_SRC}/CMakeLists.txt"
             cmake -S "${FFTW_SRC}" -B /tmp/fftw-build \
               -DCMAKE_BUILD_TYPE=Release \
-              -DCMAKE_C_FLAGS_RELEASE="-O1 -DNDEBUG" \
+              -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG" \
               -DCMAKE_INSTALL_PREFIX=/tmp/fftw3f \
               -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
               -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
               -DENABLE_FLOAT=ON -DDISABLE_FORTRAN=ON \
               ${{ matrix.fftw_simd }} \
               -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-            cmake --build /tmp/fftw-build --parallel 1
+            cmake --build /tmp/fftw-build --parallel 2
             cmake --install /tmp/fftw-build
           CIBW_CONFIG_SETTINGS_LINUX: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=/tmp/fftw3f
           CIBW_CONFIG_SETTINGS_MACOS: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=${{ runner.temp }}/fftw3f
