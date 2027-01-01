@@ -161,7 +161,9 @@ jobs:
           CIBW_BUILD: cp312-*
           CIBW_SKIP: "*-musllinux*"
           CIBW_ARCHS: ${{ matrix.archs }}
-          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
+          # manylinux_2_34 ships a newer GCC than 2_28; GCC 11 takes
+          # >10 minutes on FFTW's highly-unrolled AVX2 kernels (n1fv_15.c.o).
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_34
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
           MACOSX_DEPLOYMENT_TARGET: "11.0"
           CIBW_REPAIR_WHEEL_COMMAND_MACOS: ""
