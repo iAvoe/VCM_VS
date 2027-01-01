@@ -143,6 +143,7 @@ float  makeZeroMean(float* in, const finc* sp,int pitch, int* offsets, int grid,
 		{
 			inBuf[w] = 0.0f;
 		}
+		inBuf += block;
 	}
 	return mean;
 }
@@ -249,6 +250,8 @@ bool isBlockSharp(F2QBokehData * d,float* buf, fftwf_complex* Afreq,
 	return false;
 }
 
+static void VS_CC f2qbokehFree(void* instanceData, VSCore* core, const VSAPI* vsapi);
+
 
 /*************************************************/
 static void VS_CC f2qbokehInit(const VSMap *in, VSMap* out, void** instanceData, VSNode* node, VSCore* core, const VSAPI* vsapi)
@@ -320,6 +323,12 @@ VCM_LOAD_FFTW_FUNCS(d, ok);
 	//d->fftwf_free(outBuf);
 
 	const VSFrame* srcA = vsapi->getFrame(0, d->node, NULL, 0);
+	if (!srcA)
+	{
+		vsapi->mapSetError(out, "F2QBokeh: could not fetch reference frame");
+		f2qbokehFree(d, core, vsapi);
+		return;
+	}
 	const VSVideoFormat* fi = &d->vi->format;
 	
 	int nBytes = fi->bytesPerSample;
@@ -327,6 +336,13 @@ VCM_LOAD_FFTW_FUNCS(d, ok);
 	int gPoints = d->grid * d->grid;
 
 	d->gridLUT = (int*)vs_aligned_malloc <int>(sizeof(int) * gPoints * 5, 32);
+	if (!d->gridLUT)
+	{
+		vsapi->freeFrame(srcA);
+		vsapi->mapSetError(out, "F2QBokeh: offset allocation failed");
+		f2qbokehFree(d, core, vsapi);
+		return;
+	}
 	d->circleLUT = d->gridLUT + gPoints;
 
 	d->noffsets = makeRectGridLUT(d->gridLUT, pitch, d->grid);
@@ -412,7 +428,7 @@ static const VSFrame* VS_CC f2qbokehGetFrame(int n, int activationReason, void *
 			if (fi->colorFamily == cfRGB)
 			{
 
-				if (d->rgb[p] == 0) proc[2 - p] = false;
+				if (d->rgb[p] == 0) proc[p] = false;
 
 			}
 			else if (fi->colorFamily == cfYUV)
@@ -581,7 +597,7 @@ static void VS_CC f2qbokehFree(void* instanceData, VSCore* core, const VSAPI* vs
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f2qbokehCreate(const VSMap* in, VSMap* out, void* userData, VSCore* core, const VSAPI* vsapi)
 {
-	F2QBokehData d;
+	F2QBokehData d{};
 	F2QBokehData* data;
 	int err;
 	
@@ -642,7 +658,7 @@ static void VS_CC f2qbokehCreate(const VSMap* in, VSMap* out, void* userData, VS
 	{
 		d.thresh = 0.45f;
 	}
-	else if (d.thresh < 0.0f || d.thresh > 1.0f)
+	else if (!std::isfinite(d.thresh) || d.thresh < 0.0f || d.thresh > 1.0f)
 	{
 		vsapi->mapSetError(out, "f2qBokeh:value of thresh must be between 0 qnd 1.0");
 		vsapi->freeNode(d.node);
@@ -746,8 +762,8 @@ static void VS_CC f2qbokehCreate(const VSMap* in, VSMap* out, void* userData, VS
 
 	// I usually keep the filter data struct on the stack and don't allocate it
 	// until all the input validation is done.
-	data = (F2QBokehData*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node, d.nodeB});
+	if (!data) return;
 
 	// Creates a new filter and returns a reference to it. Always pass on the in and out
 	// arguments or unexpected things may happen. The name should be something that's
@@ -765,7 +781,7 @@ static void VS_CC f2qbokehCreate(const VSMap* in, VSMap* out, void* userData, VS
 	// nfNoCache flag to make the caching work smoother.
 
 	{ void *_vcm_inst = data; f2qbokehInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
-	{ VSFilterDependency deps[] = { { data->node, rpGeneral } }; vsapi->createVideoFilter(out, "f2qBokeh", data->vi, f2qbokehGetFrame, f2qbokehFree, fmParallelRequests, deps, 1, data, core); }
+	{ VSFilterDependency deps[] = { { data->node, rpGeneral }, { data->nodeB, rpGeneral } }; vsapi->createVideoFilter(out, "f2qBokeh", data->vi, f2qbokehGetFrame, f2qbokehFree, fmParallelRequests, deps, 2, data, core); }
 
 }
 /*

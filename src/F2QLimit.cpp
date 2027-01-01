@@ -81,6 +81,13 @@ static void VS_CC f2qlimitInit(const VSMap *in, VSMap *out, void **instanceData,
 								
 				
 	// make sure we have even numbers as starting values of width and height
+	if (!facbuf)
+	{
+		vsapi->mapSetError(out, "F2QLimit: factor allocation failed");
+		vsapi->freeNode(d->node);
+		free(d);
+		return;
+	}
 	int wdEven = ((d->vi->width + 3) >> 2) << 2;
 	int htEven = ((d->vi->height + 3) >> 2) << 2;
 	//	best dimensions for speed// a value of 1 no more factors		
@@ -167,6 +174,8 @@ VCM_LOAD_FFTW_FUNCS(d, ok);
 
 		if (d->pf == NULL || d->pinv == NULL)
 		{
+			if (d->pf) d->fftwf_destroy_plan(d->pf);
+			if (d->pinv) d->fftwf_destroy_plan(d->pinv);
 			vsapi->mapSetError(out, "F2QLimit: unexpected  fft plans  error");
 			vsapi->freeNode(d->node);
 			d->fftwf_free(d->inBuf);
@@ -357,7 +366,7 @@ static void VS_CC f2qlimitFree(void *instanceData, VSCore *core, const VSAPI *vs
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f2qlimitCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-    F2QLimitData d;
+	F2QLimitData d{};
     F2QLimitData *data;
     int err;
 	//int temp;
@@ -452,8 +461,8 @@ static void VS_CC f2qlimitCreate(const VSMap *in, VSMap *out, void *userData, VS
 		}
 	}		
 	
-    data = (F2QLimitData *) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 	
 	{ void *_vcm_inst = data; f2qlimitInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
 	{ VSFilterDependency deps[] = { { data->node, rpGeneral } }; vsapi->createVideoFilter(out, "F2QLimit", data->vi, f2qlimitGetFrame, f2qlimitFree, fmParallelRequests, deps, 1, data, core); }

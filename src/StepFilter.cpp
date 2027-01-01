@@ -83,7 +83,7 @@ void correctLineAmplitude(finc* dp, int wd,
 	float corr, finc min, finc max, bool add, bool limit)
 {
 	// limit is used from class
-	if (limit && corr < 0)
+	if (limit && corr < (add ? 0.0f : 1.0f))
 		return;
 	if (add)
 	{
@@ -157,10 +157,18 @@ void getSegLineAverageAndCorrect(finc* dp, const finc* sp, int wd,
 		lineCorr, min, max, add, limit);
 }
 
+static float stepCorrection(float target, float average, bool add)
+{
+	if (add) return target - average;
+	return average == 0.0f ? 1.0f : target / average;
+}
+
 template <typename finc>
 void fullProcessStepFilter( finc* dp, const finc* sp, int pitch, float boost,
 	int wd, int ht, finc min, finc max, bool add, bool limit, int segmenthor, int segmentvert)
 {
+	segmenthor = VSMIN(segmenthor, wd);
+	segmentvert = VSMIN(segmentvert, ht);
 	float frameCorr;
 
 	if (segmentvert == 0)
@@ -180,12 +188,12 @@ void fullProcessStepFilter( finc* dp, const finc* sp, int pitch, float boost,
 			{
 				// extend left
 				float segCorr = getLineAverage(sp, segmenthor);
-				float factor = add ? frameCorr * boost - segCorr : frameCorr * boost / segCorr;
+				float factor = stepCorrection(frameCorr, segCorr, add);
 
 				correctLineAmplitude(dp, segmenthor / 2, 
 					factor, min, max, add, limit);
 
-				for (int w = 0; w < wd - segmenthor; w++)
+				for (int w = 0; w <= wd - segmenthor; w++)
 				{
 					getSegLineAverageAndCorrect(dp + w , sp + w ,
 						segmenthor, frameCorr, min, max, add, limit);
@@ -193,9 +201,9 @@ void fullProcessStepFilter( finc* dp, const finc* sp, int pitch, float boost,
 				// extend right
 				segCorr = getLineAverage(sp + (wd - segmenthor), segmenthor);
 
-				factor = add ? frameCorr * boost - segCorr : frameCorr * boost / segCorr;
+				factor = stepCorrection(frameCorr, segCorr, add);
 
-				correctLineAmplitude(dp + (wd - segmenthor / 2) , segmenthor / 2, 
+				correctLineAmplitude(dp + wd - (segmenthor - 1) / 2, (segmenthor - 1) / 2,
 					factor, min, max, add, limit);
 			}
 			dp += pitch;
@@ -204,7 +212,7 @@ void fullProcessStepFilter( finc* dp, const finc* sp, int pitch, float boost,
 	}
 	else if (segmentvert != 0)
 	{
-		for (int h = 0; h < ht - segmentvert; h++)
+		for (int h = 0; h <= ht - segmentvert; h++)
 		{
 			frameCorr = getFrameAverage(sp + h * pitch, pitch,
 				boost, segmentvert, wd);
@@ -218,13 +226,12 @@ void fullProcessStepFilter( finc* dp, const finc* sp, int pitch, float boost,
 			{
 				// extend to left margin
 				float segCorr = getLineAverage(sp + (h + segmentvert / 2) * pitch,segmenthor);
-				float factor = add ? frameCorr * boost - segCorr 
-					: frameCorr * boost / segCorr;
+				float factor = stepCorrection(frameCorr, segCorr, add);
 
 				correctLineAmplitude(dp + (h + segmentvert / 2) * pitch, segmenthor / 2,
 					factor, min, max, add, limit);
 				// process 
-				for (int w = 0; w < wd - segmenthor; w++)
+				for (int w = 0; w <= wd - segmenthor; w++)
 					getSegLineAverageAndCorrect(
 						dp + (h + segmentvert / 2) * pitch + w,
 						sp + (h + segmentvert / 2) * pitch + w,
@@ -232,8 +239,8 @@ void fullProcessStepFilter( finc* dp, const finc* sp, int pitch, float boost,
 
 				// extend right margin
 				segCorr = getLineAverage(sp + (h + segmentvert / 2) * pitch + (wd - segmenthor), segmenthor);
-				factor = add ? frameCorr * boost - segCorr : frameCorr * boost / segCorr;
-				correctLineAmplitude(dp + (h + segmentvert / 2) * pitch + (wd - segmenthor / 2), segmenthor / 2,
+				factor = stepCorrection(frameCorr, segCorr, add);
+				correctLineAmplitude(dp + (h + segmentvert / 2) * pitch + wd - (segmenthor - 1) / 2, (segmenthor - 1) / 2,
 					factor, min, max, add, limit);
 			}
 		}
@@ -312,7 +319,7 @@ static const VSFrame* VS_CC stepfilterGetFrame(int n, int activationReason, void
 
 				else if (nbytes == 2)
 				{
-					uint16_t min = 0, max = 255 << (nbits - 8);
+					uint16_t min = 0, max = (1 << nbits) - 1;
 
 					if (fi->colorFamily == cfYUV)
 						min = 16 << (nbits - 8), max = 235 << (nbits - 8);
@@ -350,7 +357,7 @@ static void VS_CC stepfilterFree(void* instanceData, VSCore* core, const VSAPI* 
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC stepfilterCreate(const VSMap* in, VSMap* out, void* userData, VSCore* core, const VSAPI* vsapi) {
-	StepFilterData d;
+	StepFilterData d{};
 	StepFilterData* data;
 	int err;
 
@@ -401,7 +408,7 @@ static void VS_CC stepfilterCreate(const VSMap* in, VSMap* out, void* userData, 
 	}
 	else
 	{
-		if (d.boost < 0.5 || d.boost > 5.0)
+		if (!std::isfinite(d.boost) || d.boost < 0.5 || d.boost > 5.0)
 		{
 			vsapi->mapSetError(out, "StepFilter: boost must have a value between 0.5 and 5.0");
 			vsapi->freeNode(d.node);
@@ -429,8 +436,8 @@ static void VS_CC stepfilterCreate(const VSMap* in, VSMap* out, void* userData, 
 
 	// I usually keep the filter data struct on the stack and don't allocate it
 	// until all the input validation is done.
-	data = (StepFilterData*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+	if (!data) return;
 
 
 	// If your filter is really fast (such as a filter that only resorts frames) you should set the

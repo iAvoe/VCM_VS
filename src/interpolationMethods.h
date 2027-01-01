@@ -39,6 +39,8 @@ finc clamp(float val, const finc min, const finc max);
 template <typename  finc>
 finc clamp(float val, const finc min, const finc max)
 {
+	if constexpr (std::is_integral<finc>::value)
+		if (std::isnan(val)) return min;
 
 	return (finc)(val < min ? min : val > max ? max : val);
 }
@@ -234,7 +236,7 @@ void LinearIntCoeff(float* cbuf, const int quantiles)
 {
 	float q = 0, qinc = 1.0f / quantiles;
 
-	for (int i = 0; i < 2 * quantiles; i += 2)
+	for (int i = 0; i <= 2 * quantiles; i += 2)
 	{
 		cbuf[i] = 1.0f - q;
 		cbuf[i + 1] = q;

@@ -63,6 +63,11 @@ jobs:
           # silently ignores the runtime variable and builds FFTW with /MD. That
           # clashes with the /MT (b_vscrt=mt) VCM build and fails to link
           # (unresolved __imp_clock). No-op on GCC/clang (Linux/macOS).
+          # FFTW 3.3.11 sets COMPILE_FLAGS twice for AVX2 codelets.
+          # Keep both required flags when GCC accepts -mfma.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sed -i 's/COMPILE_FLAGS "${FMA_FLAG}"/COMPILE_FLAGS "${AVX2_FLAG} ${FMA_FLAG}"/' "${FFTW_SRC}/CMakeLists.txt"
+          fi
           cmake -S "${FFTW_SRC}" -B "${FFTW_BUILD}" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="${FFTW_PREFIX}" \
@@ -119,6 +124,7 @@ jobs:
             mkdir -p /tmp/fftw-src
             tar -xzf "${tarballs[0]}" -C /tmp/fftw-src
             FFTW_SRC=$(find /tmp/fftw-src -mindepth 1 -maxdepth 1 -type d | head -n 1)
+            sed -i 's/COMPILE_FLAGS "${FMA_FLAG}"/COMPILE_FLAGS "${AVX2_FLAG} ${FMA_FLAG}"/' "${FFTW_SRC}/CMakeLists.txt"
             cmake -S "${FFTW_SRC}" -B /tmp/fftw-build \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_INSTALL_PREFIX=/tmp/fftw3f \

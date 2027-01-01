@@ -50,8 +50,9 @@ void WSSegment( const finc **pixelsort, const finc *buf, int * tag,
 				while (gstart < psize)
 				{
 					finc g = *pixelsort[gstart];
-					int gend = gstart;
-					while (gend < psize && *pixelsort[gend] == g)
+					int gend = gstart + 1;
+					while (gend < psize && (*pixelsort[gend] == g
+						|| (g != g && *pixelsort[gend] != *pixelsort[gend])))
 						gend++;
 
 					// get pixels having this g value
@@ -70,35 +71,21 @@ void WSSegment( const finc **pixelsort, const finc *buf, int * tag,
 
 					int hwd = h * wd;
 
-					if(h > 0 && h < ht - 1 && w > 0 && w < wd - 1)	// if neighbour is in frame
+					bool touchesBasin = false;
+					for (int dh = -1; dh <= 1; dh++)
+						for (int dw = -1; dw <= 1; dw++)
+						{
+							if ((dh == 0 && dw == 0) || (connect4 && dh != 0 && dw != 0))
+								continue;
+							if (h + dh < 0 || h + dh >= ht || w + dw < 0 || w + dw >= wd)
+								continue;
+							int neighbor = (h + dh) * wd + w + dw;
+							touchesBasin = touchesBasin || tag[neighbor] > 0 || ws[neighbor] == wshed;
+						}
+					if (touchesBasin)
 					{
-							// check whether 4 close neighbour tag is >0 or is wshed
-						if(	tag[hwd + wd + w] >0	|| ws[hwd + wd + w] == wshed ||
-							tag[hwd + w -1] >0	|| ws[hwd + w - 1] == wshed ||
-							tag[hwd + w +1] >0	|| ws[hwd + w + 1] == wshed ||
-							tag[hwd - wd + w] >0	|| ws[hwd - wd + w] == wshed	)
-
-						{
-							dist[hwd + w]=1;
-								// initialize queue with neighbours at level g of current basins or water sheds
-
-							fifoq.push(pixelsort[j]);
-						}
-						 else if(!connect4)		// 8 connect option. so check rest four distant neighbours (at corners) also
-						{
-							if(	tag[hwd + wd+w-1] > 0 || ws[hwd + wd+w-1] == wshed ||
-								tag[hwd - wd+w-1] > 0 || ws[hwd - wd+w-1] == wshed ||
-								tag[hwd + wd+w+1] > 0 || ws[hwd + wd+w+1] == wshed ||
-								tag[hwd - wd+w+1] > 0 || ws[hwd - wd+w+1] == wshed 	)
-							{
-								dist[hwd + w] = 1;
-
-									// initialize queue with neighbours at level g of current basins or water sheds
-								fifoq.push(pixelsort[j]); 
-							}
-						}
-
-							
+						dist[hwd + w] = 1;
+						fifoq.push(pixelsort[j]);
 					}
 				}
 

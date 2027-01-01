@@ -18,21 +18,21 @@ void convertBGRforInputFormat(uint8_t* color, const uint8_t* bgr, const VSVideoF
 		if (nbytes == 1)
 		{
 			if (fi->colorFamily == cfRGB)
-				color[k] = bgr[k];
+				color[k] = bgr[2 - k];
 			else
 				color[k] = yuv[k];
 		}
 		else if (nbytes == 2)
 		{
 			if (fi->colorFamily == cfRGB)
-				*((uint16_t*)color + k) = (uint16_t)(bgr[k] << (nbits - 8));
+				*((uint16_t*)color + k) = (uint16_t)(bgr[2 - k] << (nbits - 8));
 			else
 				*((uint16_t*)color + k) = (uint16_t)(yuv[k] << (nbits - 8));
 		}
 		else // float
 		{
 			if (fi->colorFamily == cfRGB)
-				*((float*)color + k) = (float)(bgr[k] / 255.0f);
+				*((float*)color + k) = (float)(bgr[2 - k] / 255.0f);
 			else
 			{
 				if (k == 0)

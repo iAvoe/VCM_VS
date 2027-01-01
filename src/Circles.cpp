@@ -43,7 +43,7 @@ typedef struct {
 	int origin_x;	
 	int dots;	// dot density 1 for 16, 2 for 12, 3 for 8, 4 for 4.	
 	float dim;	// imaged dimmed to this level
-	int fdia;	// circle with this diameter will be high lighted
+	int64_t fdia;	// circle with this diameter will be high lighted
 	int cint;	// interval between circles
 	int ddensity;	// pixel interval of dots of
 	unsigned char col[16];		// color components for fill
@@ -81,21 +81,21 @@ static void VS_CC circlesInit(const VSMap *in, VSMap* out, void** instanceData, 
 		if (nbytes == 1)
 		{
 			if (fi->colorFamily == cfRGB)
-				d->col[k] = bgr[k];
+				d->col[k] = bgr[2 - k];
 			else
 				d->col[k] = yuv[k];
 		}
 		else if (nbytes == 2)
 		{
 			if (fi->colorFamily == cfRGB)
-				*((uint16_t*)d->col + k) = (uint16_t)(bgr[k] << (nbits - 8));
+				*((uint16_t*)d->col + k) = (uint16_t)(bgr[2 - k] << (nbits - 8));
 			else
 				*((uint16_t*)d->col + k) = (uint16_t)(yuv[k] << (nbits - 8));
 		}
 		else // float
 		{
 			if (fi->colorFamily == cfRGB)
-				*((float*)d->col + k) = (float)(bgr[k] / 255.0f);
+				*((float*)d->col + k) = (float)(bgr[2 - k] / 255.0f);
 			else
 			{
 				if (k == 0)
@@ -136,7 +136,6 @@ static const VSFrame* VS_CC circlesGetFrame(int n, int activationReason, void *i
 			// get src on which dots will be overlain			
 		dst = vsapi->copyFrame(src, core);
 		
-		int frsq = d->fdia * d->fdia / 4;
 
 		for (int p = 0; p < np; p++)
 		{
@@ -144,6 +143,8 @@ static const VSFrame* VS_CC circlesGetFrame(int n, int activationReason, void *i
 			const uint8_t* sp = vsapi->getReadPtr(src, p);
 			uint8_t* dp = vsapi->getWritePtr(dst, p);
 			int pitch = vsapi->getStride(src, p) / nbytes;
+			int subW = p > 0 && fi->colorFamily == cfYUV ? fi->subSamplingW : 0;
+			int subH = p > 0 && fi->colorFamily == cfYUV ? fi->subSamplingH : 0;
 			
 			if ( fi->colorFamily == cfRGB)
 			{
@@ -172,29 +173,32 @@ static const VSFrame* VS_CC circlesGetFrame(int n, int activationReason, void *i
 					dimplaneYUV((float*)dp, (float*)sp, pitch, width, height, d->dim, limit);
 				}
 			}
-			int fdmax = VSMAX(VSMAX(abs(d->origin_y - height), abs(d->origin_y)), VSMAX(abs(d->origin_x - width), abs(d->origin_x)))  ;
+			int64_t fdmax = VSMAX(VSMAX(std::abs((int64_t)d->origin_y - height), std::abs((int64_t)d->origin_y)),
+				VSMAX(std::abs((int64_t)d->origin_x - width), std::abs((int64_t)d->origin_x)));
 			// draw concentric circles
-			for (int fd = 0; fd <= fdmax; fd += d->cint)
+			for (int64_t fd = 0; fd <= fdmax; fd += d->cint)
 			{
 				int inc = fd == 0 ? 1 : 6 - d->dots;
-				int frad = fd == 0 ? d->fdia / 2 : fd;
+				int64_t frad = fd == 0 ? d->fdia / 2 : fd;
 
 				for (int alfa = 1; alfa < 90; alfa += inc)
 				{
 					double cosalfa = cos(alfa * M_PI / 180);
 					double sinalfa = sin(alfa * M_PI / 180);
 
-					int x = (int)(frad * cosalfa);
-					int y = (int)(frad * sinalfa);
+					int64_t x = (int64_t)(frad * cosalfa);
+					int64_t y = (int64_t)(frad * sinalfa);
 
 					for (int i = -1; i < 2; i += 2)
 					{
 						for (int j = -1; j < 2; j += 2)
 						{
-							int w = d->origin_x + x * j;
-							int h = d->origin_y + y * i;
+							int64_t w = d->origin_x + x * j;
+							int64_t h = d->origin_y + y * i;
 							if (w >= 0 && w < width && h >= 0 && h < height)
 							{
+								w >>= subW;
+								h >>= subH;
 								if (nbytes == 1)
 									*(dp + h * pitch + w) = d->col[p];
 
@@ -227,7 +231,7 @@ static void VS_CC circlesFree(void* instanceData, VSCore* core, const VSAPI* vsa
 static void VS_CC circlesCreate(const VSMap* in, VSMap* out, void* userData,
 	VSCore* core, const VSAPI* vsapi)
 {
-	CirclesData d;
+	CirclesData d{};
 	CirclesData* data;
 	int err;
 	int temp;
@@ -270,9 +274,9 @@ static void VS_CC circlesCreate(const VSMap* in, VSMap* out, void* userData,
 	if (err)
 		d.origin_y = d.vi->height / 2;
 
-	d.fdia = int64ToIntS(vsapi->mapGetInt(in, "frad", 0, &err)) * 2;
+	d.fdia = (int64_t)int64ToIntS(vsapi->mapGetInt(in, "frad", 0, &err)) * 2;
 	if (err)
-		d.fdia = (d.vi->height > d.vi->width ? d.vi->width : d.vi->height) * 2;
+		d.fdia = (int64_t)VSMIN(d.vi->width, d.vi->height) * 2;
 
 	else if (d.fdia < 128 )
 	{
@@ -311,7 +315,7 @@ static void VS_CC circlesCreate(const VSMap* in, VSMap* out, void* userData,
 	d.dim = (float)(1.0 - vsapi->mapGetFloat(in, "dim", 0, &err));
 	if (err)
 		d.dim = 0.25f;
-	if (d.dim < 0.0f || d.dim > 1.0f)
+	if (!std::isfinite(d.dim) || d.dim < 0.0f || d.dim > 1.0f)
 	{
 		vsapi->mapSetError(out, "Circles: dim must be from 0 to 1.0 only ");
 		vsapi->freeNode(d.node);
@@ -333,8 +337,8 @@ static void VS_CC circlesCreate(const VSMap* in, VSMap* out, void* userData,
 	
 	// I usually keep the filter data struct on the stack and don't allocate it
 // until all the input validation is done.
-	data = (CirclesData*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+	if (!data) return;
 
 	{ void *_vcm_inst = data; circlesInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
 	{ VSFilterDependency deps[] = { { data->node, rpGeneral } }; vsapi->createVideoFilter(out, "Circles", data->vi, circlesGetFrame, circlesFree, fmParallel, deps, 1, data, core); }

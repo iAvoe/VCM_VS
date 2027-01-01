@@ -17,7 +17,10 @@ int VcmAffineClampFloatRowNeon(const float *src, float *dst, int width,
         // FCMGT/FCLTQ return false for NaN, keeping it unchanged like scalar.
         v = vbslq_f32(vcltq_f32(v, vlo), vlo, v);
         v = vbslq_f32(vcgtq_f32(v, vhi), vhi, v);
-        vst1q_f32(dst + x, v);
+        if (vminvq_u32(vceqq_f32(v, v)) == 0)
+            VcmAffineClampFloatRowScalar(src + x, dst + x, 4, mul, add, lo, hi);
+        else
+            vst1q_f32(dst + x, v);
     }
     return x;
 }
@@ -26,7 +29,11 @@ int VcmMulFloatRowNeon(const float *src, const float *wt, float *dst,
                        int width) {
     int x = 0;
     for (; x + 4 <= width; x += 4) {
-        vst1q_f32(dst + x, vmulq_f32(vld1q_f32(src + x), vld1q_f32(wt + x)));
+        const float32x4_t product = vmulq_f32(vld1q_f32(src + x), vld1q_f32(wt + x));
+        if (vminvq_u32(vceqq_f32(product, product)) == 0)
+            VcmMulFloatRowScalar(src + x, wt + x, dst + x, 4);
+        else
+            vst1q_f32(dst + x, product);
     }
     return x;
 }
@@ -39,7 +46,12 @@ int VcmComplexMulRealRowNeon(const float *cpx, const float *gain, float *dst,
         float32x4_t g = vld1q_f32(gain + i);
         v.val[0] = vmulq_f32(v.val[0], g);
         v.val[1] = vmulq_f32(v.val[1], g);
-        vst2q_f32(dst + 2 * i, v);
+        const uint32x4_t ordered = vandq_u32(vceqq_f32(v.val[0], v.val[0]),
+                                            vceqq_f32(v.val[1], v.val[1]));
+        if (vminvq_u32(ordered) == 0)
+            VcmComplexMulRealRowScalar(cpx + 2 * i, gain + i, dst + 2 * i, 4);
+        else
+            vst2q_f32(dst + 2 * i, v);
     }
     return i;
 }
@@ -54,7 +66,10 @@ int VcmConvolveHFloatRowNeon(const float *src, const float *kern, int ksize,
             float32x4_t w = vdupq_n_f32(kern[k]);
             acc = vaddq_f32(acc, vmulq_f32(s, w));
         }
-        vst1q_f32(dst + x, acc);
+        if (vminvq_u32(vceqq_f32(acc, acc)) == 0)
+            VcmConvolveHFloatRowScalar(src + x, kern, ksize, dst + x, 4);
+        else
+            vst1q_f32(dst + x, acc);
     }
     return x;
 }
@@ -67,7 +82,11 @@ int VcmBlendFloatRowNeon(const float *a, const float *b, float *dst, int width,
     for (; x + 4 <= width; x += 4) {
         float32x4_t pa = vmulq_f32(vld1q_f32(a + x), va);
         float32x4_t pb = vmulq_f32(vld1q_f32(b + x), vb);
-        vst1q_f32(dst + x, vaddq_f32(pa, pb));
+        const float32x4_t sum = vaddq_f32(pa, pb);
+        if (vminvq_u32(vceqq_f32(sum, sum)) == 0)
+            VcmBlendFloatRowScalar(a + x, b + x, dst + x, 4, alpha);
+        else
+            vst1q_f32(dst + x, sum);
     }
     return x;
 }
@@ -79,8 +98,10 @@ int VcmAbsDiffFloatRowNeon(const float *a, const float *b, float *dst,
     for (; x + 4 <= width; x += 4) {
         float32x4_t d = vsubq_f32(vld1q_f32(a + x), vld1q_f32(b + x));
         // Scalar uses (d < 0 ? -d : d); keep NaN payload/sign identical.
-        vst1q_f32(dst + x,
-                  vbslq_f32(vcltq_f32(d, zero), vnegq_f32(d), d));
+        if (vminvq_u32(vceqq_f32(d, d)) == 0)
+            VcmAbsDiffFloatRowScalar(a + x, b + x, dst + x, 4);
+        else
+            vst1q_f32(dst + x, vbslq_f32(vcltq_f32(d, zero), vnegq_f32(d), d));
     }
     return x;
 }

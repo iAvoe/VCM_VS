@@ -85,6 +85,13 @@ static void VS_CC f2qblurInit(const VSMap *in, VSMap *out, void **instanceData, 
 
 	int *factorsbuf = vs_aligned_malloc <int>(sizeof( int) *64, 32);	//maximum 64 factors, first is factor, second is dividend to be factored. At 
 
+	if (!factorsbuf)
+	{
+		vsapi->mapSetError(out, "F2QBlur: factor allocation failed");
+		vsapi->freeNode(d->node);
+		free(d);
+		return;
+	}
 	d->wbest = getBestDim(fwd + ADDSAFE, factorsbuf);
 
 	d->hbest = getBestDim(fht + ADDSAFE, factorsbuf);
@@ -431,7 +438,7 @@ static void VS_CC f2qblurFree(void *instanceData, VSCore *core, const VSAPI *vsa
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f2qblurCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi) 
 {
-    F2QBlurData d;
+    F2QBlurData d{};
     F2QBlurData *data;
     int err;
 	int temp;
@@ -532,8 +539,8 @@ static void VS_CC f2qblurCreate(const VSMap *in, VSMap *out, void *userData, VSC
 
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = (F2QBlurData*)malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
     // Creates a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's

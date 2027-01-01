@@ -53,9 +53,9 @@ int UnitSq2Quad(float sq[][3], float inv[][3], float quad[][2])
 
 		float det = dx1 * dy2 - dx2 * dy1;
 
-		if ( det < -1e-10 || det > 1e-10)
+		if (std::isfinite(det) && (det < -1e-10 || det > 1e-10))
 		{
-			sq[0][2] = (px * py - py * dx2) / det;
+			sq[0][2] = (px * dy2 - py * dx2) / det;
 
 			sq[1][2] = (py * dx1 - px * dy1) / det;
 
@@ -127,7 +127,7 @@ int UnitSq2Quad(float sq[][3], float inv[][3], float quad[][2])
 	  
 		+ sq[0][2] * ( sq[1][0] * sq[2][1] - sq[1][1] * sq[2][0]);
 	// non zero det
-	if ( det < -1e-10 || det > 1e-10)
+	if (std::isfinite(det) && (det < -1e-10 || det > 1e-10))
 	{
 	  inv[0][0] = ( sq[1][1] * sq[2][2] - sq[1][2] * sq[2][1]) / det;
 	  inv[1][0] = ( sq[1][2] * sq[2][0] - sq[1][0] * sq[2][2]) / det;
@@ -143,6 +143,10 @@ int UnitSq2Quad(float sq[][3], float inv[][3], float quad[][2])
 	else
 		return -1;
 
+	for (int row = 0; row < 3; row++)
+		for (int col = 0; col < 3; col++)
+			if (!std::isfinite(sq[row][col]) || !std::isfinite(inv[row][col]))
+				return -1;
 	return 0;
  }
 

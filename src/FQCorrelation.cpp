@@ -144,6 +144,7 @@ VCM_LOAD_FFTW_FUNCS(d, ok);
 		vsapi->freeNode(d->node[1]);
 		if (d->txt && d->ofile != NULL)
 			fclose(d->ofile);
+		vcm_free_lib(d->hinstLib);
 		free (d);
 		return;
 	}
@@ -482,10 +483,11 @@ static const VSFrame *VS_CC f2qcorrGetFrame(int n, int activationReason, void *i
 			
 		}
 
-		if (n >= d->ef && d->ofile != NULL)
+		if (d->ofile && (std::fflush(d->ofile) != 0 || std::ferror(d->ofile)))
 		{
-			fclose(d->ofile);
-			d->ofile = NULL;
+			vsapi->freeFrame(dst);
+			vsapi->setFilterError("F2QCorr: output text write failed", frameCtx);
+			return nullptr;
 		}
 
 
@@ -513,13 +515,14 @@ static void VS_CC f2qcorrFree(void *instanceData, VSCore *core, const VSAPI *vsa
 	}
 	if (d->txt && d->ofile != NULL)
 		fclose(d->ofile);
+	vcm_free_lib(d->hinstLib);
 	free(d);
 }
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f2qcorrCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-	F2QCorrData d;
+	F2QCorrData d{};
 	F2QCorrData *data;
 	int err;
 	int temp;
@@ -533,7 +536,8 @@ static void VS_CC f2qcorrCreate(const VSMap *in, VSMap *out, void *userData, VSC
 	d.node[1] = vsapi->mapGetNode(in, "bclip", 0, 0);
 	const VSVideoInfo *bvi = vsapi->getVideoInfo(d.node[1]);
 
-	if (!isSameVideoFormat(&(d.avi)->format, &(bvi)->format) || d.avi->numFrames != bvi->numFrames  )
+	if (!isConstantVideoFormat(bvi) || (d.avi->format.sampleType == stFloat && d.avi->format.bitsPerSample != 32)
+		|| !isSameVideoFormat(&(d.avi)->format, &(bvi)->format) || d.avi->numFrames != bvi->numFrames)
 	{
 		vsapi->mapSetError(out, "F2QCorr: both clips must be of same format, length and frame dimensions ");
 		vsapi->freeNode(d.node[0]);
@@ -582,7 +586,7 @@ static void VS_CC f2qcorrCreate(const VSMap *in, VSMap *out, void *userData, VSC
 			d.cx = 20 < maxcx ? 20 : maxcx;
 			if (d.cx < 1) d.cx = 1;
 		}
-		else if (abs(temp) < 1 || abs(temp) > maxcx)
+		else if (std::abs((int64_t)temp) < 1 || std::abs((int64_t)temp) > maxcx)
 		{
 			vsapi->mapSetError(out, "F2QCorr: absolute values of cx must be between 1 and 1/8 frame wwidth");
 			vsapi->freeNode(d.node[0]);
@@ -597,7 +601,7 @@ static void VS_CC f2qcorrCreate(const VSMap *in, VSMap *out, void *userData, VSC
 			d.cy = d.cx <= maxcy ? d.cx : maxcy;
 			if (d.cy < 1) d.cy = 1;
 		}
-		else if (abs(temp) < 1 || abs(temp) > maxcy)
+		else if (std::abs((int64_t)temp) < 1 || std::abs((int64_t)temp) > maxcy)
 		{
 			vsapi->mapSetError(out, "F2QCorr: absolute values of cy must be between 1 and 1/8 frame height");
 			vsapi->freeNode(d.node[0]);
@@ -655,8 +659,8 @@ static void VS_CC f2qcorrCreate(const VSMap *in, VSMap *out, void *userData, VSC
 		
 	// I usually keep the filter data struct on the stack and don't allocate it
 	// until all the input validation is done.
-	data = (F2QCorrData *)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node[0], d.node[1]});
+	if (!data) return;
 
 	{ void *_vcm_inst = data; f2qcorrInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
 	{ VSFilterDependency deps[] = { { data->node[0], rpGeneral }, { data->node[1], rpGeneral } }; vsapi->createVideoFilter(out, "F2QCorr", &data->vi, f2qcorrGetFrame, f2qcorrFree, fmParallelRequests, deps, 2, data, core); }

@@ -62,6 +62,14 @@ static void VS_CC bokehInit(const VSMap *in, VSMap* out, void** instanceData, VS
 	BokehData* d = (BokehData*)*instanceData;
 	// setVideoInfo removed in API v4
 	const VSFrame* srcA = vsapi->getFrame(0, d->nodeA, NULL, 0);
+	if (!srcA)
+	{
+		vsapi->mapSetError(out, "Bokeh: could not fetch reference frame");
+		vsapi->freeNode(d->nodeA);
+		vsapi->freeNode(d->nodeB);
+		free(d);
+		return;
+	}
 	const VSVideoFormat* fi = &d->vi->format;
 	if (fi->sampleType == stInteger)
 		d->tsq = d->thresh * (1 << fi->bitsPerSample) * d->thresh * (1 << fi->bitsPerSample);
@@ -164,7 +172,7 @@ static const VSFrame* VS_CC bokehGetFrame(int n, int activationReason, void *ins
 			if (fi->colorFamily == cfRGB)
 			{
 				// need to convert  rgb to bgr
-				if (d->rgb[p] == 0) proc[2 - p] = false;
+				if (d->rgb[p] == 0) proc[p] = false;
 
 			}
 			else if (fi->colorFamily == cfYUV)
@@ -175,6 +183,12 @@ static const VSFrame* VS_CC bokehGetFrame(int n, int activationReason, void *ins
 
 		int ht = vsapi->getFrameHeight(srcA, 0);
 		int wd = vsapi->getFrameWidth(srcA, 0);
+		if (ht <= 2 * d->grid + 1 || wd <= 2 * d->grid + 1)
+		{
+			vsapi->freeFrame(srcA);
+			vsapi->freeFrame(srcB);
+			return dst;
+		}
 
 		for (int p = 0; p < np; p++)
 		{
@@ -313,7 +327,7 @@ static void VS_CC bokehFree(void* instanceData, VSCore* core, const VSAPI* vsapi
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC bokehCreate(const VSMap* in, VSMap* out, void* userData, VSCore* core, const VSAPI* vsapi) {
-	BokehData d;
+	BokehData d{};
 	BokehData* data;
 	int err;
 
@@ -329,7 +343,7 @@ static void VS_CC bokehCreate(const VSMap* in, VSMap* out, void* userData, VSCor
 		vsapi->freeNode(d.nodeA);
 		return;
 	}
-	if ( !isConstantVideoFormat(d.vi)  || d.vi->format.subSamplingH != 0
+	if ( !isConstantVideoFormat(d.vi) || (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32) || d.vi->format.subSamplingH != 0
 		|| d.vi->format.subSamplingW != 0)
 	{
 		vsapi->mapSetError(out, "bokeh: input must be constant and not subsampled");
@@ -372,7 +386,7 @@ static void VS_CC bokehCreate(const VSMap* in, VSMap* out, void* userData, VSCor
 	}
 	else
 	{
-		if (d.thresh < 0.0  || d.thresh > 1.0)
+		if (!std::isfinite(d.thresh) || d.thresh < 0.0  || d.thresh > 1.0)
 		{
 			vsapi->mapSetError(out, "bokeh: thresh must be 0 to 1 only");
 			vsapi->freeNode(d.nodeA);
@@ -475,8 +489,8 @@ static void VS_CC bokehCreate(const VSMap* in, VSMap* out, void* userData, VSCor
 
 	// I usually keep the filter data struct on the stack and don't allocate it
 	// until all the input validation is done.
-	data = (BokehData*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.nodeA, d.nodeB});
+	if (!data) return;
 
 
 	// If your filter is really fast (such as a filter that only resorts frames) you should set the

@@ -346,7 +346,7 @@ static void VS_CC gridFree(void *instanceData, VSCore *core, const VSAPI *vsapi)
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC gridCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi) 
 {
-    GridData d;
+    GridData d{};
  //   GridData *data;
     int err;
 	int temp[3];
@@ -514,9 +514,9 @@ static void VS_CC gridCreate(const VSMap *in, VSMap *out, void *userData, VSCore
 
 	
 
-	GridData * data = (GridData *) malloc(sizeof(d));
+	GridData * data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
 
-    *data = d;
+    if (!data) return;
 	
 
 /***************************************************************/
@@ -568,4 +568,4 @@ VS_EXTERNAL_API(void) VapourSynthPluginInit(VSConfigPlugin configFunc, VSRegiste
     configFunc("in.vcmohan.grid", "vcm", "VapourSynth grid plugin", VAPOURSYNTH_API_VERSION, 1, plugin);
 	registerFunc("Grid", "clip:clip;lineint:int:opt;bold:int:opt;vbold:int:opt;color:int[]:opt;bcolor:int[]:opt;vbcolor:int[]:opt;style:int:opt;", gridCreate, 0, plugin);
 }
-*/    
+*/

@@ -420,7 +420,7 @@ static void VS_CC histogramadjustCreate(const VSMap *in,
 					const VSAPI *vsapi) 
 {
 
-    HistogramAdjustData d;
+    HistogramAdjustData d{};
     HistogramAdjustData *data;
 //  VSNode *cref;
     int err;
@@ -628,8 +628,8 @@ static void VS_CC histogramadjustCreate(const VSMap *in,
 
     // until all the input validation is done.
 
-  data =  (HistogramAdjustData *) malloc(sizeof(d));
-  *data = d;
+  data = vcm_alloc_filter_data(d, out, vsapi, {d.node[0], d.node[1]});
+  if (!data) return;
 
   
 

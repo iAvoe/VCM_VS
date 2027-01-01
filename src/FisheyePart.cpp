@@ -57,7 +57,7 @@ static void VS_CC fisheyepartInit(const VSMap *in, VSMap* out, void** instanceDa
 	// input frame dimensions
 	int swidth = d->ivi->width;
 	int sheight = d->ivi->height;
-	int frsq = d->frad * d->frad;
+	int64_t frsq = (int64_t)d->frad * d->frad;
 	// output
 	
 	const VSVideoFormat* fi = &d->ivi->format;
@@ -74,6 +74,7 @@ static void VS_CC fisheyepartInit(const VSMap *in, VSMap* out, void** instanceDa
 	}
 	d->rNorm = 1.0; // value not used in this part
 	int* xyQ = d->xyAndQ;
+	std::fill_n(xyQ, (size_t)swidth * sheight * d->nEntries, 0);
 	float xy[2];
 	int x, y, qx, qy;	
 
@@ -99,29 +100,31 @@ static void VS_CC fisheyepartInit(const VSMap *in, VSMap* out, void** instanceDa
 	//float cUV[2]; // corresponding circle coordinates
 	for (int h = 0; h < sheight; h++)
 	{
-		float hh = (float)(h - d->origin_y);
+		float hh = (float)h - d->origin_y;
 
 		for (int w = 0; w < swidth; w++)
 		{
-			float ww = (float)(w - d->origin_x);
+			float ww = (float)w - d->origin_x;
 
 			getSourceXY(xy, ww, hh, d->method, focal, rNorm, d->rix);
 
-			x = (int)(floor(xy[0]));
-			y = (int)(floor(xy[1]));
+			double floorX = floor((double)xy[0]);
+			double floorY = floor((double)xy[1]);
+			double mappedX = floorX + d->origin_x;
+			double mappedY = floorY + d->origin_y;
+			x = mappedX >= 0 && mappedX < swidth ? (int)mappedX : -1;
+			y = mappedY >= 0 && mappedY < sheight ? (int)mappedY : -1;
 
 			// calculate nearest quantile of the fraction
-			qx = (int)((xy[0] - x) * d->quantile);
-			qy = (int)((xy[1] - y) * d->quantile);
-
-			x += d->origin_x;
-			y += d->origin_y;
+			qx = x < 0 ? 0 : (int)((xy[0] - floorX) * d->quantile);
+			qy = y < 0 ? 0 : (int)((xy[1] - floorY) * d->quantile);
 
 			int off = d->nEntries * (h * swidth + w);
 
 
 			if (x >= swidth  || y >= sheight  || x < 0 || y < 0
-				|| (x - d->origin_x) * (x - d->origin_x) + (y - d->origin_y) * (y - d->origin_y) > frsq)
+				|| ((int64_t)x - d->origin_x) * ((int64_t)x - d->origin_x)
+				+ ((int64_t)y - d->origin_y) * ((int64_t)y - d->origin_y) > frsq)
 			{
 				xyQ[off] = - 1;
 			}
@@ -194,8 +197,6 @@ static const VSFrame* VS_CC fisheyepartGetFrame(int n, int activationReason, voi
 		int dwidth = vsapi->getFrameWidth(dst, 0);
 		int dheight = vsapi->getFrameHeight(dst, 0);
 
-		int frsq = d->frad * d->frad;
-
 		for (int p = 0; p < np; p++)
 		{
 
@@ -265,8 +266,9 @@ static const VSFrame* VS_CC fisheyepartGetFrame(int n, int activationReason, voi
 			{	
 				
 				uint8_t min8 = 0, max8 = (uint8_t)255;
-				uint16_t min16 = (uint16_t)(fi->colorFamily == cfYUV ? 16 << (nbits - 8) : 0);
-				uint16_t max16 = (uint16_t)((fi->colorFamily == cfYUV ? 235 : 255) << (nbits - 8));
+				int shift16 = nbytes == 2 ? nbits - 8 : 0;
+				uint16_t min16 = (uint16_t)(fi->colorFamily == cfYUV ? 16 << shift16 : 0);
+				uint16_t max16 = (uint16_t)((fi->colorFamily == cfYUV ? 235 : 255) << shift16);
 				float minf = 0, maxf = 1.0f;
 
 				if (p > 0 && fi->colorFamily == cfYUV)
@@ -277,13 +279,11 @@ static const VSFrame* VS_CC fisheyepartGetFrame(int n, int activationReason, voi
 				int x, y, qx = 0, qy = 0, span2 = d->span / 2;
 				int offh, offw;
 				int index;
-				int frsq = d->frad * d->frad;
-
-				for (int h = 0; h < dheight - 1; h++)
+				for (int h = 0; h < dheight; h++)
 				{
 					offh = h * dwidth * nEntries;
 
-					for (int w = 0; w < dwidth - 1; w++)
+					for (int w = 0; w < dwidth; w++)
 					{				
 						offw = nEntries * w;
 

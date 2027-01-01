@@ -96,6 +96,13 @@ static void VS_CC f2quiverInit(const VSMap *in, VSMap *out, void **instanceData,
 	
 			//	best dimensions for speed
 	// make sure we have even numbers as starting values of width and height
+	if (!facbuf)
+	{
+		vsapi->mapSetError(out, "F2Quiver: factor allocation failed");
+		vsapi->freeNode(d->node);
+		free(d);
+		return;
+	}
 	int wdEven = ((d->vi->width + 3) >> 2) << 2;
 	int htEven = ((d->vi->height + 3) >> 2) << 2;
 			// As we are not filtering we use nearest to frame frame
@@ -366,12 +373,15 @@ void displaySpectraAndFilters2D(F2QuiverData * d, float * inBuf, fftwf_complex *
 	displayPowerSpectrum2D(dp, pitch, powerSpectrum, wd / 2, ht, d->frqwidth, max, d->gamma);
 
 	// draw scales on powerspectrum
-	drawHorizontalRuler2D(dp, pitch, wd, d->frqwidth, max, NYQUIST);
-	drawVerticalRuler2D(dp, pitch, ht, d->hbest, max, NYQUIST);
+	if (wd / 2 >= 11 && ht >= 11)
+	{
+		drawHorizontalRuler2D(dp, pitch, wd / 2, d->frqwidth, max, NYQUIST);
+		drawVerticalRuler2D(dp, pitch, ht, d->hbest, max, NYQUIST);
 
 	// draw scales on filter
-	drawHorizontalRuler2D(dp + wd / 2, pitch, wd, d->frqwidth, Grey, NYQUIST);
-	drawVerticalRuler2D(dp + wd / 2, pitch, ht, d->hbest, Grey, NYQUIST);
+		drawHorizontalRuler2D(dp + wd / 2, pitch, wd / 2, d->frqwidth, Grey, NYQUIST);
+		drawVerticalRuler2D(dp + wd / 2, pitch, ht, d->hbest, Grey, NYQUIST);
+	}
 }
 //-----------------------------------------------------------------------------------------------
 template <typename finc>
@@ -645,7 +655,7 @@ static void VS_CC f2quiverFree(void *instanceData, VSCore *core, const VSAPI *vs
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f2quiverCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-    F2QuiverData d;
+	F2QuiverData d{};
     F2QuiverData *data;
     int err;
 	int temp;
@@ -839,7 +849,7 @@ static void VS_CC f2quiverCreate(const VSMap *in, VSMap *out, void *userData, VS
 			d.gamma = 0.05f;
 		else
 		{
-			if ( d.gamma < 1e-5 || d.gamma > 5.0)
+			if (!std::isfinite(d.gamma) || d.gamma < 1e-5 || d.gamma > 5.0)
 			{
 				vsapi->mapSetError(out, "F2Quiver: gamma must be non zero +ve and less than 5.0");
 				vsapi->freeNode(d.node);
@@ -852,8 +862,8 @@ static void VS_CC f2quiverCreate(const VSMap *in, VSMap *out, void *userData, VS
 	
 	
 	
-    data = (F2QuiverData *) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 		{ void *_vcm_inst = data; f2quiverInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
 	if (d.test)
 		{ VSFilterDependency deps[] = { { data->node, rpGeneral } }; vsapi->createVideoFilter(out, "F2Quiver", data->vi, f2qtestGetFrame, f2quiverFree, fmParallelRequests, deps, 1, data, core); }

@@ -28,17 +28,17 @@ June 2015
 
 	template <typename finc>
 	void getRealInput(float *data,const finc * fptr, int pitch,
-						int wd, int ht, int wpad, int hpad, bool centered);
+						int wd, int ht, int bytes, int wpad, int hpad, bool centered);
 
 	
 	template <typename finc>
 	void getRealOutput(float *data, finc * fptr, int pitch,
-						int wd, int ht, int wpad,  bool cent, finc min, finc max);
+						int wd, int ht, int wpad, int bytes, bool cent, finc min, finc max);
 
 	
 
 
-//	int getSign ( int h, int w);
+	int getSign(int h, int w);
 
 	int getSign(int i);
 
@@ -65,6 +65,11 @@ int  DrawPSF(float *psf, bool linear, int xval, int yval, int bestx, int besty, 
 
 	if( linear)
 	{
+		if (xval == 0 && yval == 0)
+		{
+			psf[(besty / 2) * bestx + bestx / 2] = 1.0f;
+			return 1;
+		}
 		int length = abs( yval) > xval? abs(yval) : xval;
 			
 		count = 2 * length + 1;
@@ -219,13 +224,12 @@ int getSign(int i)
 	return (i   & 1) == 0 ? 1 : -1;
 
 }
-/*// use this for real  data
+// use this for real data
 int getSign(int h, int w)
 {
 	
 	return ((h + (w >> 1)) & 1) == 0 ? 1 : -1;
 }
-*/
 
 //---------------------------------------------------------------------------------------------
 template <typename finc>
@@ -316,7 +320,9 @@ void getRealOutput(float *data, finc* fptr, int pitch,int wd, int ht,int wpad,in
 		{
 			for(size_t w = 0; w < wd; w ++)
 			{
-				int val = data1[ w] * getSign(h, w);
+				float val = data1[w] * getSign((int)h, (int)w);
+				if constexpr (std::is_integral<finc>::value)
+					if (std::isnan(val)) val = (float)min;
 				
 				if(val < min)
 
@@ -341,7 +347,14 @@ void getRealOutput(float *data, finc* fptr, int pitch,int wd, int ht,int wpad,in
 		{
 			for(size_t w = 0; w < wd; w ++)
 			{
-				
+				if constexpr (std::is_integral<finc>::value)
+				{
+					if (std::isnan(data1[w]))
+					{
+						fptr1[w] = min;
+						continue;
+					}
+				}
 				if(data1[ w] < min)
 
 					fptr1[ w] = min;
@@ -365,42 +378,22 @@ void getRealOutput(float *data, finc* fptr, int pitch,int wd, int ht,int wpad,in
 
 void hammingWindowing(float * cosBell, int pitch, int width, int height, int rfilt)
 {
-			
-			// design a cosine bell hamming windowing function
-	int rfiltsq = rfilt * rfilt;
-//	float rfilt = sqrt(rfiltsq );	
-
-	for(int h = 0; h < height/2; h ++)
+	int64_t rfiltsq = (int64_t)rfilt * rfilt;
+	for (int h = 0; h < height; h++)
 	{
-			for (int w = 0; w < width/2; w ++)
+		int64_t dy = h - height / 2;
+		for (int w = 0; w < width; w++)
+		{
+			int64_t dx = w - width / 2;
+			int64_t radiusSquared = dx * dx + dy * dy;
+			float bell = 0.0f;
+			if (radiusSquared <= rfiltsq)
 			{
-				if( h * h + w * w <= rfiltsq)
-				{
-					float radial = sqrt((float) h * h + w * w );
-					float bell =  0.46 + 0.54 * cos( (3.1416 * radial) / rfilt);
-
-					for ( int hh = -1; hh <= 1; hh += 2)
-					{
-						for ( int ww = - 1; ww <= 1; ww += 2)
-						{
-
-							cosBell[ (height/2 + h * hh) * pitch + width/2 + w * ww ] *= bell;
-						}
-					}
-				}
-				
-				else
-				{
-					for ( int hh = -1; hh <= 1; hh += 2)
-					{
-						for ( int ww = - 1; ww <= 1; ww += 2)
-						{
-
-							cosBell[ (height/2 + h * hh) * pitch + width/2 + w * ww ] *= 0.0;
-						}
-					}			
-				}			
+				float radial = sqrt((float)radiusSquared);
+				bell = rfilt == 0 ? 1.0f : (float)(0.46 + 0.54 * cos((3.1416 * radial) / rfilt));
 			}
+			cosBell[(ptrdiff_t)h * pitch + w] *= bell;
+		}
 	}
 }
 

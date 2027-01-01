@@ -112,7 +112,7 @@ void paintBoxes(finc* dp, int pitch, finc col, finc winc, finc hinc, int wd, int
 	}
 	else // float 
 	{
-		uint8_t col8 = (uint8_t)(255 * col);
+		uint8_t col8 = (uint8_t)(int)(255 * col);
 		uint8_t winc8 = (uint8_t)(255 * winc);
 		uint8_t hinc8 = (uint8_t)(255 * hinc);
 		uint8_t andColor = (uint8_t)(255);
@@ -364,7 +364,7 @@ static void VS_CC colorBoxFree(void* instanceData, VSCore* core, const VSAPI* vs
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC colorBoxCreate(const VSMap* in, VSMap* out, void* userData, VSCore* core, const VSAPI* vsapi) {
-	ColorBoxData d;
+	ColorBoxData d{};
 	ColorBoxData* data;
 
 	int err;
@@ -451,8 +451,8 @@ static void VS_CC colorBoxCreate(const VSMap* in, VSMap* out, void* userData, VS
 
 	// I usually keep the filter data struct on the stack and don't allocate it
 	// until all the input validation is done.
-	data = (ColorBoxData*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {});
+	if (!data) return;
 
 
 	// If your filter is really fast (such as a filter that only resorts frames) you should set the

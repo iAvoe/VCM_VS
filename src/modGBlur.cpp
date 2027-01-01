@@ -45,7 +45,7 @@ typedef struct {
 //------------------------------------------------------------------------------------------------------
 
 template <typename finc>
-void blurPlane ( finc * dptr, float * kern, int ksize, int pitch, int ht, int wd, int * koffset);
+void blurPlane(finc *dptr, finc *scratch, float *kern, int ksize, int pitch, int ht, int wd, int *koffset);
 //------------------------------------------------------------------------------------------------------
 
 // This function is called immediately after vsapi->createFilter(). This is the only place where the video
@@ -83,26 +83,30 @@ static void VS_CC gblurInit(const VSMap *in, VSMap *out, void **instanceData, VS
 
 // convolve with kernel first alonng width and then along height of frame
 template <typename finc>
-void blurPlane ( finc * dptr, float * kern, int ksize, int pitch, int ht, int wd, int * koffset)
+void blurPlane(finc *dptr, finc *scratch, float *kern, int ksize, int pitch, int ht, int wd, int *koffset)
 {
 	finc * dp = dptr;
+	const finc *sp = scratch;
 
 	for ( int h = 0; h < ht; h ++)
 	{
-		for( int w = 0; w < wd - ksize ; w ++)
+		for (int w = 0; w <= wd - ksize; w++)
 		{
 			float sum = 0.0;
 
 			for ( int k = 0 ; k < ksize; k ++)
 			{
-				sum += dp[w + k] * kern[k];
+				sum += sp[w + k] * kern[k];
 			}
 
 			dp[w + ksize / 2] = sum; 
 		}
 
 		dp += pitch;
+		sp += pitch;
 	}
+	// The vertical pass reads the completed horizontal result.
+	vs_bitblt(scratch, pitch * sizeof(finc), dptr, pitch * sizeof(finc), wd * sizeof(finc), ht);
 
 			// blur along height direction
 	int kcenterOffset = ksize / 2 * pitch;
@@ -110,19 +114,21 @@ void blurPlane ( finc * dptr, float * kern, int ksize, int pitch, int ht, int wd
 	for ( int w = 0; w < wd; w ++)
 	{
 		finc * dp = dptr + w;
+		const finc *sp = scratch + w;
 
-		for( int h = 0; h < ht - ksize ; h ++)
+		for (int h = 0; h <= ht - ksize; h++)
 		{
 			float sum = 0.0;							
 
 			for ( int k = 0 ; k < ksize; k ++)
 			{
-				sum += dp[koffset[k] ] * kern[k];
+				sum += sp[koffset[k]] * kern[k];
 			}
 
 			dp[kcenterOffset] = sum ; /// d->ksize;
 
 			dp += pitch;
+			sp += pitch;
 		}
 							
 	}
@@ -185,6 +191,7 @@ static const VSFrame *VS_CC gblurGetFrame(int n, int activationReason, void *ins
         // supply the "dominant" source frame to copy properties from. Frame props
         // are an essential part of the filter chain and you should NEVER break it.
         VSFrame *dst = vsapi->copyFrame(src, core);
+		VSFrame *scratch = vsapi->copyFrame(src, core);
 
         // It's processing loop time!
         // Loop over all the planes
@@ -196,6 +203,7 @@ static const VSFrame *VS_CC gblurGetFrame(int n, int activationReason, void *ins
 				const uint8_t *srcp = vsapi->getReadPtr(src, plane);
 				int src_stride = vsapi->getStride(src, plane);
 				uint8_t *dstp = vsapi->getWritePtr(dst, plane);
+				uint8_t *workp = vsapi->getWritePtr(scratch, plane);
 				int dst_stride = vsapi->getStride(dst, plane);
 				int ht = vsapi->getFrameHeight(src, plane);            
 				int wd = vsapi->getFrameWidth(src, plane);
@@ -234,7 +242,7 @@ static const VSFrame *VS_CC gblurGetFrame(int n, int activationReason, void *ins
 					{
 						uint8_t * dp = dstp;
 						
-						blurPlane (dp, kern, ksize, pitch,  ht,  wd,  koffset);
+						blurPlane(dp, workp, kern, ksize, pitch, ht, wd, koffset);
 					
 					}
 
@@ -243,7 +251,7 @@ static const VSFrame *VS_CC gblurGetFrame(int n, int activationReason, void *ins
 						
 						uint16_t * dp = (uint16_t *)dstp;
 						
-						blurPlane (dp, kern, ksize, pitch,  ht,  wd,  koffset);
+						blurPlane(dp, (uint16_t*)workp, kern, ksize, pitch, ht, wd, koffset);
 					
 					}
 				}	// sample type integer
@@ -252,7 +260,7 @@ static const VSFrame *VS_CC gblurGetFrame(int n, int activationReason, void *ins
 				{
 					float * dp = (float *)dstp;
 						
-					blurPlane (dp, d->kern, d->ksize, pitch,  ht,  wd,  koffset);
+					blurPlane(dp, (float*)workp, d->kern, d->ksize, pitch, ht, wd, koffset);
 					
 				}
 
@@ -260,6 +268,7 @@ static const VSFrame *VS_CC gblurGetFrame(int n, int activationReason, void *ins
 			
 		}	// plane
 		vsapi->freeFrame(src);
+		vsapi->freeFrame(scratch);
 		return dst;
 			
 	}	// all frames ready
@@ -279,7 +288,7 @@ static void VS_CC gblurFree(void *instanceData, VSCore *core, const VSAPI *vsapi
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC gblurCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi) {
-    GBlurData d;
+    GBlurData d{};
     GBlurData *data;
     int err;
 	
@@ -289,6 +298,12 @@ static void VS_CC gblurCreate(const VSMap *in, VSMap *out, void *userData, VSCor
 	if (d.vi->format.colorFamily == cfUndefined)
 	{
 		vsapi->mapSetError(out, "gBlur: compat format input is not supported");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	if (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32)
+	{
+		vsapi->mapSetError(out, "GBlur: floating-point input must use 32-bit samples");
 		vsapi->freeNode(d.node);
 		return;
 	}
@@ -315,7 +330,7 @@ static void VS_CC gblurCreate(const VSMap *in, VSMap *out, void *userData, VSCor
 	}
 	else
 	{
-		if (d.sd < 0.01)
+		if (!std::isfinite(d.sd) || d.sd < 0.01)
 		{
 			vsapi->mapSetError(out, "gBlur: sd must have a value above 0.01");
 			vsapi->freeNode(d.node);
@@ -346,8 +361,8 @@ static void VS_CC gblurCreate(const VSMap *in, VSMap *out, void *userData, VSCor
 
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = ( GBlurData *) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
    
     // If your filter is really fast (such as a filter that only resorts frames) you should set the

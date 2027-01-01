@@ -238,26 +238,26 @@ static const VSFrame *VS_CC jitterGetFrame(int n, int activationReason, void *in
 
 
 		int * localShift = d->shift;	// will point to a fixed buf or a locally created buffer.
-		int frameShift;
+		int frameShift = 0;
 
-		if (d->type == 1)
+		if (!d->stat && d->type == 1)
 		{
 			// random shift
 			frameShift = rand() % d->modulo;
 
 		}
-		else //sine
+		else if (!d->stat)
 		{
 			// either stationary or random buf
-			frameShift = n * d->fmove;
+			frameShift = (int)(((int64_t)n * d->fmove) % d->modulo);
 		}
 
-		int col[] = { 0, fi->colorFamily == cfYUV ? 127 : 0, fi->colorFamily == cfYUV ? 127 : 0 };
+		int col[] = { 0, fi->colorFamily == cfYUV ? 128 : 0, fi->colorFamily == cfYUV ? 128 : 0 };
 
 		
 		for (int h = 0; h < height; h++)
 		{
-			int shiftValue =  getShift(localShift, h + frameShift, d->modulo);
+			int shiftValue = getShift(localShift, (int)(((int64_t)h + frameShift) % d->modulo), d->modulo);
 
 			if (shiftValue != 0)
 			{				
@@ -296,6 +296,7 @@ static const VSFrame *VS_CC jitterGetFrame(int n, int activationReason, void *in
 
 		}	// for h =0;	
 
+		vsapi->freeFrame(src);
 		return dst;
 	}
 	return 0;
@@ -304,7 +305,7 @@ static const VSFrame *VS_CC jitterGetFrame(int n, int activationReason, void *in
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC jitterCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-	JitterData d;
+	JitterData d{};
 	//   JitterData *data;
 	int err;
 	int temp;
@@ -337,6 +338,12 @@ static void VS_CC jitterCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 	}
 	
 
+	if (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32)
+	{
+		vsapi->mapSetError(out, "Jitter: floating-point input must use 32-bit samples");
+		vsapi->freeNode(d.node);
+		return;
+	}
 	temp = int64ToIntS(vsapi->mapGetInt(in, "type", 0, &err));
 
 	if (err)
@@ -347,6 +354,7 @@ static void VS_CC jitterCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 		vsapi->freeNode(d.node);
 		return;
 	}
+	else
 		d.type = temp;
 
 	if (d.type == 2)
@@ -354,7 +362,7 @@ static void VS_CC jitterCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 		d.wl = int64ToIntS(vsapi->mapGetInt(in, "wl", 0, &err));
 
 		if (err)
-			d.wl = d.vi->height / 8;
+			d.wl = VSMAX(1, d.vi->height / 8);
 
 		else if (d.wl < 8 || d.wl > d.vi->height)
 		{
@@ -367,7 +375,7 @@ static void VS_CC jitterCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 	d.jmax = int64ToIntS(vsapi->mapGetInt(in, "jmax", 0, &err));
 
 	if (err)
-		d.jmax = d.vi->width / 16;
+		d.jmax = VSMAX(1, d.vi->width / 16);
 
 	else if (d.jmax < 8 || d.jmax > d.vi->width / 4)
 	{
@@ -401,7 +409,7 @@ static void VS_CC jitterCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 	else
 		d.stat = true;
 
-	if (d.stat)
+	if (!d.stat)
 	{
 		const char * speed = vsapi->mapGetData(in, "speed", 0, &err);
 		
@@ -423,9 +431,9 @@ static void VS_CC jitterCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 	}
 	
 
-	JitterData * data = (JitterData *)malloc(sizeof(d));
+	JitterData * data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
 
-	*data = d;
+	if (!data) return;
 
 
 	/***************************************************************/

@@ -130,7 +130,7 @@ void AdMed ( const finc *fp, finc  *wp, const int pitch,
 {
 	finc tolr = (finc)(max * 0.005f);
 
-	finc* tbuf = (finc*)vs_aligned_malloc( sizeof(finc) * maxgrid * maxgrid , 32);
+	finc tbuf[121]; // maxgrid is validated to at most 11.
 
 	int gsize = mingrid;// will be increased if required as adaptation
 	
@@ -160,14 +160,21 @@ void AdMed ( const finc *fp, finc  *wp, const int pitch,
 				
 				fillUpBuffer(fp + h * pitch + w, start, full, LUT, tbuf);
 				// get minimum, maximum
-				getMinAndMax<finc>(minmaxmed, tbuf + start, full);
+				getMinAndMax<finc>(minmaxmed, tbuf + start, full - start);
 
 				if (minmaxmed[1] - minmaxmed[0] <= tolr)
 				{					
 					break;	// uniform color
 				}
 
-				std::nth_element(tbuf, tbuf + full / 2, tbuf + full - 1);
+				std::nth_element(tbuf, tbuf + full / 2, tbuf + full, [](finc a, finc b) {
+					if constexpr (std::is_floating_point<finc>::value)
+					{
+						if (std::isnan(a)) return false;
+						if (std::isnan(b)) return true;
+					}
+					return a < b;
+				});
 				minmaxmed[2] = tbuf[full / 2];
 				
 				// check if median is within max and min value or at the extreme				
@@ -193,7 +200,6 @@ void AdMed ( const finc *fp, finc  *wp, const int pitch,
 		}	// for int w =
 
 	}	//for h=
-	vs_aligned_free(tbuf);
 }
 
 //---------------------------------------------------------------------------------------------
@@ -233,6 +239,14 @@ static void VS_CC adaptivemedianInit
 	int nbytes = fi->bytesPerSample;	
 	
 	const VSFrame* src = vsapi->getFrame(0, d->node, NULL, 0);
+	if (!src)
+	{
+		vs_aligned_free(d->LUT);
+		vsapi->mapSetError(out, "Median: could not fetch reference frame");
+		vsapi->freeNode(d->node);
+		free(d);
+		return;
+	}
 	
 	const int pitch = vsapi->getStride(src, 0) / nbytes;
 	
@@ -295,7 +309,7 @@ static const VSFrame *VS_CC adaptivemedianGetFrame
         const VSVideoFormat *fi = &d->vi->format;
         int height = vsapi->getFrameHeight(src, 0);
         int width = vsapi->getFrameWidth(src, 0);
-		int opt = fi ->colorFamily == cfRGB? 7 :  (((d->vv << 2) |  d->uu) << 1) | d->yy; 
+		int opt = (d->vv << 2) | (d->uu << 1) | d->yy;
 		
         // When creating a new frame for output it is VERY EXTREMELY SUPER IMPORTANT to
         // supply the "dominant" source frame to copy properties from. Frame props
@@ -326,7 +340,7 @@ static const VSFrame *VS_CC adaptivemedianGetFrame
 					
 					int mingrid = 3;
 
-					if(((opt >> plane) && 1) == 1  )
+					if ((opt >> plane) & 1)
 					{
 						if ( plane == 0 || fi->colorFamily == cfRGB)
 							AdMed ( srcp, dstp, pitch, bwd, bht, mingrid, d->maxgrid, d->LUT, min, max);
@@ -347,7 +361,7 @@ static const VSFrame *VS_CC adaptivemedianGetFrame
 					uint16_t *dp = (uint16_t*) dstp;
 					
 					int mingrid = 3;
-					if (((opt >> plane) && 1) == 1)
+					if ((opt >> plane) & 1)
 					{
 						if (plane == 0 || fi->colorFamily == cfRGB)
 							AdMed(sp, dp, pitch, bwd, bht, mingrid, d->maxgrid, d->LUT, min, max);
@@ -367,7 +381,7 @@ static const VSFrame *VS_CC adaptivemedianGetFrame
 				float *dp = (float*) dstp;
 				float min = -0.5f, max = 1.0f;				
 				int mingrid = 3;
-				if (((opt >> plane) && 1) == 1)
+				if ((opt >> plane) & 1)
 				{
 					if (plane == 0 || fi->colorFamily == cfRGB)
 						AdMed(sp, dp, pitch, bwd, bht, mingrid, d->maxgrid, d->LUT, min, max);
@@ -409,7 +423,7 @@ static void VS_CC adaptivemedianCreate(const VSMap *in,
 					VSMap *out, void *userData, VSCore *core,
 					const VSAPI *vsapi) 
 {
-    AdaptiveMedianData d;
+    AdaptiveMedianData d{};
     AdaptiveMedianData *data;
     int temp;
     int err;
@@ -418,7 +432,7 @@ static void VS_CC adaptivemedianCreate(const VSMap *in,
     d.node = vsapi->mapGetNode(in, "clip", 0, 0);
     d.vi = vsapi->getVideoInfo(d.node);
 
-	if (d.vi->format.colorFamily != cfRGB && d.vi->format.colorFamily != cfYUV && d.vi->format.colorFamily != cfGray)
+	if (!isConstantVideoFormat(d.vi) || (d.vi->format.colorFamily != cfRGB && d.vi->format.colorFamily != cfYUV && d.vi->format.colorFamily != cfGray))
 	{
 		vsapi->mapSetError(out, "Median: RGB, YUV and Gray color formats only for input allowed ");
 		vsapi->freeNode(d.node);
@@ -505,8 +519,8 @@ static void VS_CC adaptivemedianCreate(const VSMap *in,
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
 	
-    data =   (AdaptiveMedianData * ) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
     // Create a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's

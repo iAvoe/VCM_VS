@@ -106,20 +106,20 @@ void paint4FoldSymIfChecks(finc* dp, const int dpitch, const int kb,
 	const int dw, const int dh, const int sw, const int sh, const finc col)
 {
 	// dp points to center of circle / square
-	if (sh + centery < height)
+	if (dh + centery < height)
 	{
-		if (sw + centerx < width)
+		if (dw + centerx < width)
 			*(dp + dh * dpitch + kb * dw) = col;
 
-		if (centerx - sw >= 0)
+		if (centerx - dw >= 0)
 			*(dp + dh * dpitch - kb * dw) = col;
 	}
 	if (centery - dh >= 0)
 	{
-		if (sw + centerx < width)
+		if (dw + centerx < width)
 			*(dp - dh * dpitch + kb * dw) = col;
 
-		if (centerx - sw >= 0)
+		if (centerx - dw >= 0)
 			*(dp - dh * dpitch - kb * dw) = col;
 	}
 }

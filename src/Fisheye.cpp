@@ -114,7 +114,7 @@ static void VS_CC fisheyeInit(const VSMap *in, VSMap* out, void** instanceData, 
 	// input frame dimensions
 	int swidth = d->ivi->width;
 	int sheight = d->ivi->height;
-	int frsq = d->frad * d->frad;
+	int64_t frsq = (int64_t)d->frad * d->frad;
 	// output
 	int ht = d->oRadius * 2;
 	int wd = d->oRadius * 2;
@@ -122,7 +122,12 @@ static void VS_CC fisheyeInit(const VSMap *in, VSMap* out, void** instanceData, 
 	int nbytes = fi->bytesPerSample;
 	int nbits = fi->bitsPerSample;
 	d->quantile = 64;
-	int nEntries = d->test ? 2 :d->q == 1? 3: 4;	
+	int nEntries = d->test ? 2 :d->q == 1? 3: 4;
+	if ((int64_t)d->oRadius * d->oRadius > INT_MAX / nEntries)
+	{
+		vsapi->mapSetError(out, "Fisheye: output exceeds supported LUT dimensions");
+		return;
+	}
 		
 	d->xyAndQ = (int*)vs_aligned_malloc<int>(sizeof(int) * d->oRadius * d->oRadius * nEntries, 32);
 	if (!d->xyAndQ)
@@ -132,6 +137,7 @@ static void VS_CC fisheyeInit(const VSMap *in, VSMap* out, void** instanceData, 
 	}
 
 	int* xyQ = d->xyAndQ;
+	std::fill_n(xyQ, (size_t)d->oRadius * d->oRadius * nEntries, 0);
 	float xy[2];
 	int x, y, qx, qy;	
 
@@ -173,13 +179,13 @@ static void VS_CC fisheyeInit(const VSMap *in, VSMap* out, void** instanceData, 
 
 			getSourceXY(xy, cUV[0], cUV[1], d->method, focal, d->rNorm, d->rix);
 
-			x = (int)floor(xy[0]);
-			y = (int)floor(xy[1]);
+			x = xy[0] >= 0 && xy[0] < (double)swidth / 2 ? (int)floor(xy[0]) : -1;
+			y = xy[1] >= 0 && xy[1] < (double)sheight / 2 ? (int)floor(xy[1]) : -1;
 
 			int off = nEntries * (h * d->oRadius + w);
 
 			if (x >= swidth / 2 || y >= sheight / 2 || x < 0 || y < 0
-				|| x * x + y * y > frsq)
+				|| (int64_t)x * x + (int64_t)y * y > frsq)
 			{
 				xyQ[off] = - 1;
 			}
@@ -255,8 +261,6 @@ static const VSFrame* VS_CC fisheyeGetFrame(int n, int activationReason, void *i
 		dwidth = vsapi->getFrameWidth(dst, 0);
 		dheight = vsapi->getFrameHeight(dst, 0);
 
-		int frsq = d->frad * d->frad;
-
 		for (int p = 0; p < np; p++)
 		{
 
@@ -264,6 +268,12 @@ static const VSFrame* VS_CC fisheyeGetFrame(int n, int activationReason, void *i
 			uint8_t* dp = vsapi->getWritePtr(dst, p);
 			int spitch = vsapi->getStride(src, p) / nbytes;
 			int dpitch = vsapi->getStride(dst, p) / nbytes;
+			if (!d->test)
+			{
+				if (nbytes == 1) fillPlaneWithVal(dp, dpitch, dwidth, dheight, d->col[p]);
+				else if (nbytes == 2) fillPlaneWithVal((uint16_t*)dp, dpitch, dwidth, dheight, ((uint16_t*)d->col)[p]);
+				else fillPlaneWithVal((float*)dp, dpitch, dwidth, dheight, ((float*)d->col)[p]);
+			}
 			// number of entries per row in the xyAndQ buffer
 			int nEntries = d->test ? 2 : d->q == 1 ? 3 : 4;
 
@@ -297,7 +307,7 @@ static const VSFrame* VS_CC fisheyeGetFrame(int n, int activationReason, void *i
 				}
 
 				
-				int frsq = d->frad * d->frad;
+				int64_t frsq = (int64_t)d->frad * d->frad;
 				int iCenter = d->origin_y * spitch + d->origin_x;
 				
 					// we will put dots
@@ -315,7 +325,7 @@ static const VSFrame* VS_CC fisheyeGetFrame(int n, int activationReason, void *i
 						if (x >= d->frad || y >= d->frad || x < 0 || y < 0)
 							continue;
 						// ensure points are within src / fish eye						
-						if ( x * x + y * y <= frsq)
+						if ((int64_t)x * x + (int64_t)y * y <= frsq)
 						{
 							if (nbytes == 1)
 								paint4FoldSym(dp + iCenter, dpitch,1, x, y, d->col[p]);
@@ -337,8 +347,9 @@ static const VSFrame* VS_CC fisheyeGetFrame(int n, int activationReason, void *i
 				int oCenter = d->oRadius * dpitch + d->oRadius;
 				
 				uint8_t min8 = 0, max8 = (uint8_t)255;
-				uint16_t min16 = (uint16_t)(fi->colorFamily == cfYUV ? 16 << (nbits - 8) : 0);
-				uint16_t max16 = (uint16_t)((fi->colorFamily == cfYUV ? 235 : 255) << (nbits - 8));
+				int shift16 = nbytes == 2 ? nbits - 8 : 0;
+				uint16_t min16 = (uint16_t)(fi->colorFamily == cfYUV ? 16 << shift16 : 0);
+				uint16_t max16 = (uint16_t)((fi->colorFamily == cfYUV ? 235 : 255) << shift16);
 				float minf = 0, maxf = 1.0f;
 
 				if (p > 0 && fi->colorFamily == cfYUV)
@@ -349,13 +360,11 @@ static const VSFrame* VS_CC fisheyeGetFrame(int n, int activationReason, void *i
 				int x, y, qx = 0, qy = 0, span2 = d->span / 2;
 				int offh, offw;
 				int index;
-				int frsq = d->frad * d->frad;
-
-				for (int h = 0; h < d->oRadius - 1; h++)
+				for (int h = 0; h < d->oRadius; h++)
 				{
 					offh = h * d->oRadius * nEntries;
 
-					for (int w = 0; w < d->oRadius - 1; w++)
+					for (int w = 0; w < d->oRadius; w++)
 					{				
 						offw = nEntries * w;
 
@@ -471,7 +480,7 @@ static void VS_CC fisheyeFree(void* instanceData, VSCore* core, const VSAPI* vsa
 static void VS_CC fisheyeCreate(const VSMap* in, VSMap* out, void* userData,
 	VSCore* core, const VSAPI* vsapi)
 {
-	FisheyeData d;
+	FisheyeData d{};
 	FisheyeData* data;
 	int err;
 	int temp;
@@ -529,14 +538,14 @@ static void VS_CC fisheyeCreate(const VSMap* in, VSMap* out, void* userData,
 	if (err)
 		d.origin_y = d.ivi->height / 2;
 
-	int radius = VSMAX( VSMAX(abs(d.origin_x), abs(d.ivi->width - d.origin_x) ),
-		VSMAX(abs(d.origin_y), abs(d.ivi->height - d.origin_y) ) );
+	int64_t radius = VSMAX(VSMAX(std::abs((int64_t)d.origin_x), std::abs((int64_t)d.ivi->width - d.origin_x)),
+		VSMAX(std::abs((int64_t)d.origin_y), std::abs((int64_t)d.ivi->height - d.origin_y)));
 	
 
 
 	d.frad = int64ToIntS(vsapi->mapGetInt(in, "frad", 0, &err));	
 	if (err)
-		d.frad = radius; // (d.ivi->width > d.ivi->height ? d.ivi->height : d.ivi->width) / 2;
+		d.frad = (int)VSMIN(radius, (int64_t)INT_MAX);
 
 	else if (d.frad < 64)
 	{
@@ -545,11 +554,17 @@ static void VS_CC fisheyeCreate(const VSMap* in, VSMap* out, void* userData,
 		return;
 	}
 
+	if (d.frad > INT_MAX / 2 || (int64_t)d.ivi->width * d.ivi->height > INT_MAX / 4)
+	{
+		vsapi->mapSetError(out, "Fisheye: radius or frame exceeds supported LUT dimensions");
+		vsapi->freeNode(d.node);
+		return;
+	}
 	d.fov = (double)vsapi->mapGetFloat(in, "fov", 0, &err);
 
 	if (err)
 		d.fov = 120.0;
-	else if (d.fov < 40 || d.fov > 170)
+	else if (!std::isfinite(d.fov) || d.fov < 40 || d.fov > 170)
 	{
 		vsapi->mapSetError(out, "Fisheye: fov can be 40 to 170 only ");
 		vsapi->freeNode(d.node);
@@ -557,12 +572,13 @@ static void VS_CC fisheyeCreate(const VSMap* in, VSMap* out, void* userData,
 	}
 
 	bool insideFrame = false, partiallyInside = false;
-	if (d.origin_x - d.frad >= 0 && d.origin_x + d.frad < d.ivi->width && d.origin_y - d.frad >= 0 && d.origin_y + d.frad < d.ivi->height)
+	if ((int64_t)d.origin_x - d.frad >= 0 && (int64_t)d.origin_x + d.frad < d.ivi->width
+		&& (int64_t)d.origin_y - d.frad >= 0 && (int64_t)d.origin_y + d.frad < d.ivi->height)
 	
 		insideFrame = true;
-	else if (((d.origin_x < 0 && d.origin_x + d.frad > 0) || (d.origin_x > d.ivi->width && d.origin_x - d.frad < d.ivi->width)
+	else if (((d.origin_x < 0 && (int64_t)d.origin_x + d.frad > 0) || (d.origin_x > d.ivi->width && (int64_t)d.origin_x - d.frad < d.ivi->width)
 		|| (d.origin_x >= 0 && d.origin_x < d.ivi->width ))
-		&& ((d.origin_y < 0 && d.origin_y + d.frad > 0) || (d.origin_y > d.ivi->height && d.origin_y - d.frad < d.ivi->height)
+		&& ((d.origin_y < 0 && (int64_t)d.origin_y + d.frad > 0) || (d.origin_y > d.ivi->height && (int64_t)d.origin_y - d.frad < d.ivi->height)
 			|| (d.origin_y >= 0 && d.origin_y < d.ivi->height )))
 	
 		partiallyInside = true;
@@ -585,7 +601,7 @@ static void VS_CC fisheyeCreate(const VSMap* in, VSMap* out, void* userData,
 	d.rix = (double)(vsapi->mapGetFloat(in, "rix", 0, &err));
 	if (err)
 		d.rix = 1.15;
-	if (d.rix < 1.0 || d.rix > 1.5)
+	if (!std::isfinite(d.rix) || d.rix < 1.0 || d.rix > 1.5)
 	{
 		vsapi->mapSetError(out, "Fisheye: rix must be 1.0 to 1.5 ");
 		vsapi->freeNode(d.node);
@@ -614,7 +630,7 @@ static void VS_CC fisheyeCreate(const VSMap* in, VSMap* out, void* userData,
 		d.dim = (float)(1.0 - vsapi->mapGetFloat(in, "dim", 0, &err));
 		if (err)
 			d.dim = 0.75f;
-		if (d.dim < 0.0f || d.dim > 1.0f)
+		if (!std::isfinite(d.dim) || d.dim < 0.0f || d.dim > 1.0f)
 		{
 			vsapi->mapSetError(out, "Fisheye: dim must be from 0 to 1.0 only ");
 			vsapi->freeNode(d.node);
@@ -639,8 +655,8 @@ static void VS_CC fisheyeCreate(const VSMap* in, VSMap* out, void* userData,
 
 	// I usually keep the filter data struct on the stack and don't allocate it
 // until all the input validation is done.
-	data = (FisheyeData*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+	if (!data) return;
 
 	if (insideFrame) {
 		void *_vcm_inst = data; fisheyeInit(in, out, &_vcm_inst, nullptr, core, vsapi);

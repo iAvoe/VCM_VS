@@ -142,6 +142,8 @@ int getBestDim(int dimension, int* facbuf, int nfact)
 template <typename finc>
 finc fclamp(float val, finc min, finc max)
 {
+	if constexpr (std::is_integral<finc>::value)
+		if (std::isnan(val)) return min;
 	return (finc)(val < min ? min : val > max ? max : val);
 }
 
@@ -180,7 +182,7 @@ void f1BuildCustomFilter(float* FrqFilt, int* specs, int nfft, int nval)
 		//  linear interpolation
 		for (int j = f1; j < f2; j++)
 		{
-			FrqFilt[j] = 0.01f * (specs[i + 1] + ((j - f1) * (specs[i + 3] - specs[i + 1])
+			FrqFilt[j] = 0.01f * (specs[i + 1] + ((float)(j - f1) * (specs[i + 3] - specs[i + 1])
 				/ (f2 - f1)));
 		}
 
@@ -570,11 +572,11 @@ int DrawCircularPSFUV(float* psf, int rad, int bestx, int besty, int subX, int s
 
 	for (int h = -yval; h <= yval; h++)
 	{
-		int hsq = (h << subY) * (h << subY);
+		int hsq = (h * (1 << subY)) * (h * (1 << subY));
 
 		for (int w = -xval; w <= xval; w++)
 		{
-			int wsq = (w << subX) * (w << subX);
+			int wsq = (w * (1 << subX)) * (w * (1 << subX));
 
 			if (hsq + wsq <= rsq)
 			{
@@ -865,41 +867,21 @@ void ApplyFilter(fftwf_complex* fout, float* Filter, int wd, int ht)
 //-------------------------------------------------------------------------------------------------------------------------
 void F2QhammingWindowing(float* cosBell, int pitch, int width, int height, int rfilt)
 {
-
-	// design a cosine bell hamming windowing function
-	int rfiltsq = rfilt * rfilt;
-	//	float rfilt = sqrt(rfiltsq );	
-
-	for (int h = 0; h < height / 2; h++)
+	int64_t rfiltsq = (int64_t)rfilt * rfilt;
+	for (int h = 0; h < height; h++)
 	{
-		for (int w = 0; w < width / 2; w++)
+		int64_t dy = h - height / 2;
+		for (int w = 0; w < width; w++)
 		{
-			if (h * h + w * w <= rfiltsq)
+			int64_t dx = w - width / 2;
+			int64_t radiusSquared = dx * dx + dy * dy;
+			float bell = 0.0f;
+			if (radiusSquared <= rfiltsq)
 			{
-				float radial = sqrt((float)h * h + w * w);
-				float bell = 0.46 + 0.54 * cos((M_PI * radial) / rfilt);
-
-				for (int hh = -1; hh <= 1; hh += 2)
-				{
-					for (int ww = -1; ww <= 1; ww += 2)
-					{
-
-						cosBell[(height / 2 + h * hh) * pitch + width / 2 + w * ww] *= bell;
-					}
-				}
+				float radial = sqrt((float)radiusSquared);
+				bell = rfilt == 0 ? 1.0f : (float)(0.46 + 0.54 * cos((M_PI * radial) / rfilt));
 			}
-
-			else
-			{
-				for (int hh = -1; hh <= 1; hh += 2)
-				{
-					for (int ww = -1; ww <= 1; ww += 2)
-					{
-
-						cosBell[(height / 2 + h * hh) * pitch + width / 2 + w * ww] *= 0.0;
-					}
-				}
-			}
+			cosBell[(ptrdiff_t)h * pitch + w] *= bell;
 		}
 	}
 }

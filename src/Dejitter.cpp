@@ -259,7 +259,7 @@ typedef struct {
 	// This function is responsible for validating arguments and creating a new filter
 	static void VS_CC dejitterCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 	{
-		DejitterData d;
+		DejitterData d{};
 		//   JitterData *data;
 		int err;
 		int temp;
@@ -327,16 +327,16 @@ typedef struct {
 
 		if (err)
 			d.thresh = 0.08f;
-		else if (d.thresh < 0.01f || d.thresh > 0.5f)
+		else if (!std::isfinite(d.thresh) || d.thresh < 0.01f || d.thresh > 0.5f)
 		{
 			vsapi->mapSetError(out, "deJitter: thresh can be between 0.01 and 0.5 only");
 			vsapi->freeNode(d.node);
 			return;
 		}
 		
-		DejitterData * data = (DejitterData *)malloc(sizeof(d));
+		DejitterData * data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
 
-		*data = d;
+		if (!data) return;
 
 
 		/***************************************************************/

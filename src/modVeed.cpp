@@ -154,13 +154,16 @@ static void VS_CC veedInit
 		return;
 	}
 
+	float sum = 0.0f;
 	for(int i = 0; i < d->ksize; i ++)
 	{
 		d->kern[i] = pow (2.71828, -(0.5 * (i - d->ksize / 2) * (i - d->ksize / 2) )/(d->str*d->str)) / (d->str * sqrt(6.2831853));
+		sum += d->kern[i];
 			
 	
 	}
-
+	for (int i = 0; i < d->ksize; i++)
+		d->kern[i] /= sum;
 }
 
 //---------------------------------------------------------------------------------	
@@ -290,7 +293,7 @@ static void VS_CC veedCreate(const VSMap *in,
 					VSMap *out, void *userData, VSCore *core,
 					const VSAPI *vsapi) 
 {
-    VeedData d;
+    VeedData d{};
     VeedData *data;
     int temp;
     int err;
@@ -303,6 +306,12 @@ static void VS_CC veedCreate(const VSMap *in,
     // vi->format can be 0 if the input clip can change format midstream.
 	if (d.vi->format.colorFamily == cfUndefined) {
 		vsapi->mapSetError(out, "veed: Compat format not accepted.");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	if (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32)
+	{
+		vsapi->mapSetError(out, "Veed: floating-point input must use 32-bit samples");
 		vsapi->freeNode(d.node);
 		return;
 	}
@@ -395,8 +404,8 @@ static void VS_CC veedCreate(const VSMap *in,
 			return;
 	}
 
-	data =   (VeedData * ) malloc(sizeof(d));
-    *data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
     // Create a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's

@@ -109,7 +109,12 @@ static void VS_CC varianceInit(const VSMap *in, VSMap *out, void **instanceData,
 
 	
 		// get variance for use in entire clip
-		const VSFrame *src = vsapi->getFrame(d->fn, d->node,0,0);
+	const VSFrame *src = vsapi->getFrame(d->fn, d->node,0,0);
+	if (!src)
+	{
+		vsapi->mapSetError(out, "Variance: could not fetch reference frame");
+		return;
+	}
 
 		const VSVideoFormat *fi = &d->vi->format;
         int height = vsapi->getFrameHeight(src, 0);
@@ -186,9 +191,9 @@ void varianceGrid(finc * dp, const finc * sp, int pitch, float gvarsq,
 	int offset = (ygrid / 2) * pitch + xgrid / 2;
 	
 
-	for (int h = 0; h < ht - ygrid  ; h ++)
+	for (int h = 0; h <= ht - ygrid; h++)
 	{
-		for ( int w = 0; w < wd - xgrid ; w ++)
+		for (int w = 0; w <= wd - xgrid; w++)
 		{
 			float gridmean = getMeanVal(sp, pitch, w,  xgrid , 0,  ygrid);
 			float gridvar =  getVarSq(sp, pitch, w,  xgrid, 0,  ygrid, gridmean);
@@ -308,7 +313,7 @@ static void VS_CC varianceFree(void *instanceData, VSCore *core, const VSAPI *vs
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC varianceCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-    VarianceData d;
+    VarianceData d{};
     VarianceData *data;
     int err;
 	int temp;
@@ -336,7 +341,7 @@ static void VS_CC varianceCreate(const VSMap *in, VSMap *out, void *userData, VS
         vsapi->freeNode(d.node);
         return;
     }
-	if(d.wd <= 0 || d.lx + d.wd >= d.vi->width)
+	if(d.wd <= 0 || d.wd > d.vi->width - d.lx)
 	{
         vsapi->mapSetError(out, "variance: invalid wd. wd must be +ve number and lx + wd must be in frame");
         vsapi->freeNode(d.node);
@@ -348,7 +353,7 @@ static void VS_CC varianceCreate(const VSMap *in, VSMap *out, void *userData, VS
         vsapi->freeNode(d.node);
         return;
     }
-	if(d.ht <= 0 || d.ty + d.ht >= d.vi->height)
+	if(d.ht <= 0 || d.ht > d.vi->height - d.ty)
 	{
         vsapi->mapSetError(out, "variance: invalid ht. ht must be +ve number and ty + ht must be in frame");
         vsapi->freeNode(d.node);
@@ -407,8 +412,22 @@ static void VS_CC varianceCreate(const VSMap *in, VSMap *out, void *userData, VS
 	
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = (VarianceData *)malloc(sizeof(d));
-    *data = d;
+	if (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32)
+	{
+		vsapi->mapSetError(out, "Variance: floating-point input must use 32-bit samples");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	if (d.UV && d.vi->format.colorFamily == cfYUV
+		&& ((d.wd >> d.vi->format.subSamplingW) == 0
+			|| (d.ht >> d.vi->format.subSamplingH) == 0))
+	{
+		vsapi->mapSetError(out, "Variance: reference rectangle must include chroma samples");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
     // Creates a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's
@@ -424,7 +443,7 @@ static void VS_CC varianceCreate(const VSMap *in, VSMap *out, void *userData, VS
     // prefetch (such as a cache filter).
     // If your filter is really fast (such as a filter that only resorts frames) you should set the
     // nfNoCache flag to make the caching work smoother.
-    { void *_vcm_inst = data; varianceInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
+	{ void *_vcm_inst = data; varianceInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) { varianceFree(data, core, vsapi); return; } }
     { VSFilterDependency deps[] = { { data->node, rpGeneral } }; vsapi->createVideoFilter(out, "variance", data->vi, varianceGetFrame, varianceFree, fmParallel, deps, 1, data, core); }
 }
 

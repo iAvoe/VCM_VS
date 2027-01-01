@@ -104,7 +104,7 @@ VS_EXTERNAL_API(void) VapourSynthPluginInit2(VSPlugin *plugin, const VSPLUGINAPI
     const char *clipOut = "clip:vnode;";
 
     vspapi->registerFunction("Amp", "clip:vnode;useclip:int:opt;sclip:vnode:opt;connect4:int:opt;sh:int[];sm:int[];", clipOut, amplitudeCreate, 0, plugin);
-    vspapi->registerFunction("Fan", "clip:vnode;span:int:opt;edge:int:opt;plus:int:opt;minus:int:opt;uv:int:opt;", clipOut, fanCreate, 0, plugin);
+    vspapi->registerFunction("Fan", "clip:vnode;span:int:opt;edge:int:opt;plus:float:opt;minus:float:opt;uv:int:opt;", clipOut, fanCreate, 0, plugin);
     vspapi->registerFunction("Hist", "clip:vnode;clipm:vnode:opt;type:int:opt;table:int[]:opt;mf:int:opt;window:int:opt;limit:int:opt;", clipOut, histogramadjustCreate, 0, plugin);
     vspapi->registerFunction("Median", "clip:vnode;maxgrid:int:opt;plane:int[]:opt;", clipOut, adaptivemedianCreate, 0, plugin);
     vspapi->registerFunction("GBlur", "clip:vnode;ksize:int:opt;sd:float:opt;", clipOut, gblurCreate, 0, plugin);

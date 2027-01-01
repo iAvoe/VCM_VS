@@ -269,6 +269,7 @@ static const VSFrame *VS_CC mblurGetFrame(int n, int activationReason, void *ins
 		{
 			vsapi->freeFrame(src);
 			vsapi->freeFrame(dst);
+			vsapi->setFilterError("MBlur: offset allocation failed", frameCtx);
 			return NULL;
 		}
 
@@ -286,46 +287,36 @@ static const VSFrame *VS_CC mblurGetFrame(int n, int activationReason, void *ins
 			int dst_stride = vsapi->getStride(dst, plane);
 			int ht = vsapi->getFrameHeight(src, plane);
 			int wd = vsapi->getFrameWidth(src, plane);
-			int pitch = dst_stride / nbytes;
+			int pitch = src_stride / nbytes;
+			int planeSubW = plane > 0 && fi->colorFamily == cfYUV ? subW : 0;
+			int planeSubH = plane > 0 && fi->colorFamily == cfYUV ? subH : 0;
+			int xcoord = d->x / (1 << planeSubW);
+			int ycoord = d->y / (1 << planeSubH);
 
 			// create LUT of offsets to ease blurring
 			if (d->type == 1)
 			{
-				if (plane == 0)
-					count = makeLinearLUT(offset, pitch, d->x, d->y);
-				else if (plane == 1)
-				{
-					if (fi->colorFamily == cfYUV && (fi->subSamplingH != 0 || fi->subSamplingW != 0))
-						count = makeLinearLUT(offset, pitch, d->x >> subW, d->y >> subH);
-				}
+				count = makeLinearLUT(offset, pitch, xcoord, ycoord);
 			}
 
 			else if (d->type == 2)
 			{
-				if (plane == 0)					// rectangle
-					count = makeRectGridLUT(offset, pitch, abs(d->x), abs(d->y));
-				else if (plane == 1)
-				{
-					if (fi->colorFamily == cfYUV && (fi->subSamplingH != 0 || fi->subSamplingW != 0))
-						count = makeRectGridLUT(offset, pitch, abs(d->x) >> subW, abs(d->y) >> subH);
-				}
+				int radiusX = abs(xcoord), radiusY = abs(ycoord);
+				count = makeRectGridLUT(offset, pitch, 2 * radiusX + 1, 2 * radiusY + 1,
+					-radiusY * pitch - radiusX);
 			}
 
 			else if (d->type == 3)
 			{								// create blur offsets due to bad focus
-				if (plane == 0)
-					count = makeCircularLUT(offset, pitch, abs(d->x));
-				else if (plane == 1)
-				{
-					if (fi->colorFamily == cfYUV && (fi->subSamplingH != 0 || fi->subSamplingW != 0))
-						count = makeCircularLUTUV(offset, pitch, abs(d->x), subW, subH);
-				}
+				count = makeCircularLUTUV(offset, pitch, abs(d->x), planeSubW, planeSubH);
 			}
 
 			// now process planes
 
-			int x = plane == 0 ? abs(d->x) : abs(d->x) >> subW;
-			int y = plane == 0 ? abs(d->y) : abs(d->y) >> subH;
+			int x = abs(xcoord);
+			int y = d->type == 3 ? abs(d->x) >> planeSubH : abs(ycoord);
+			if (x >= wd - x || y >= ht - y)
+				continue;
 
 			dstp += y * dst_stride;
 			srcp += y * src_stride;
@@ -397,7 +388,7 @@ static void VS_CC mblurFree(void *instanceData, VSCore *core, const VSAPI *vsapi
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC mblurCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi) {
-    MBlurData d;
+    MBlurData d{};
     MBlurData *data;
     int err;
 	
@@ -439,7 +430,7 @@ static void VS_CC mblurCreate(const VSMap *in, VSMap *out, void *userData, VSCor
 	}
 	else
 	{
-		if (abs (d.x) > 100)
+		if (d.x < -100 || d.x > 100)
 		{
 			vsapi->mapSetError(out, "mBlur: x must be -100 to 100");
 			vsapi->freeNode(d.node);
@@ -454,7 +445,7 @@ static void VS_CC mblurCreate(const VSMap *in, VSMap *out, void *userData, VSCor
 	}
 	else
 	{
-		if (abs (d.y) > 100 || (d.x == 0 && d.y == 0) )
+		if (d.y < -100 || d.y > 100)
 		{
 			vsapi->mapSetError(out, "mBlur: y must be -100 to 100. Both x and y should not be zero");
 			vsapi->freeNode(d.node);
@@ -464,8 +455,14 @@ static void VS_CC mblurCreate(const VSMap *in, VSMap *out, void *userData, VSCor
 
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = ( MBlurData *) malloc(sizeof(d));
-    *data = d;
+	if (d.x == 0 && d.y == 0)
+	{
+		vsapi->mapSetError(out, "MBlur: x and y must not both be zero");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
    
     // If your filter is really fast (such as a filter that only resorts frames) you should set the

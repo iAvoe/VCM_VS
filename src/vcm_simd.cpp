@@ -3,7 +3,17 @@
 #include "vcm_simd.h"
 #include <math.h>
 
-void VcmAffineClampFloatRowScalar(const float *src, float *dst, int width,
+// Scalar references stay out of line and are built without auto-vectorization.
+// Full rows, exceptional SIMD groups and tails then use the same FP operations.
+#if defined(_MSC_VER)
+#define VCM_SCALAR_REFERENCE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#define VCM_SCALAR_REFERENCE __attribute__((noinline))
+#else
+#define VCM_SCALAR_REFERENCE
+#endif
+
+VCM_SCALAR_REFERENCE void VcmAffineClampFloatRowScalar(const float *src, float *dst, int width,
                                   float mul, float add, float lo, float hi) {
     for (int x = 0; x < width; ++x) {
         const float v = src[x] * mul + add;
@@ -11,14 +21,14 @@ void VcmAffineClampFloatRowScalar(const float *src, float *dst, int width,
     }
 }
 
-void VcmMulFloatRowScalar(const float *src, const float *wt, float *dst,
+VCM_SCALAR_REFERENCE void VcmMulFloatRowScalar(const float *src, const float *wt, float *dst,
                           int width) {
     for (int x = 0; x < width; ++x) {
         dst[x] = src[x] * wt[x];
     }
 }
 
-void VcmComplexMulRealRowScalar(const float *cpx, const float *gain, float *dst,
+VCM_SCALAR_REFERENCE void VcmComplexMulRealRowScalar(const float *cpx, const float *gain, float *dst,
                                 int count) {
     for (int i = 0; i < count; ++i) {
         const float g = gain[i];
@@ -27,7 +37,7 @@ void VcmComplexMulRealRowScalar(const float *cpx, const float *gain, float *dst,
     }
 }
 
-void VcmConvolveHFloatRowScalar(const float *src, const float *kern, int ksize,
+VCM_SCALAR_REFERENCE void VcmConvolveHFloatRowScalar(const float *src, const float *kern, int ksize,
                                 float *dst, int width) {
     for (int x = 0; x < width; ++x) {
         float acc = 0.0f;
@@ -38,7 +48,7 @@ void VcmConvolveHFloatRowScalar(const float *src, const float *kern, int ksize,
     }
 }
 
-void VcmBlendFloatRowScalar(const float *a, const float *b, float *dst,
+VCM_SCALAR_REFERENCE void VcmBlendFloatRowScalar(const float *a, const float *b, float *dst,
                             int width, float alpha) {
     const float inv = 1.0f - alpha;
     for (int x = 0; x < width; ++x) {
@@ -46,7 +56,7 @@ void VcmBlendFloatRowScalar(const float *a, const float *b, float *dst,
     }
 }
 
-void VcmAbsDiffFloatRowScalar(const float *a, const float *b, float *dst,
+VCM_SCALAR_REFERENCE void VcmAbsDiffFloatRowScalar(const float *a, const float *b, float *dst,
                               int width) {
     for (int x = 0; x < width; ++x) {
         const float d = a[x] - b[x];
@@ -54,14 +64,14 @@ void VcmAbsDiffFloatRowScalar(const float *a, const float *b, float *dst,
     }
 }
 
-void VcmScaleU8ToFloatRowScalar(const uint8_t *src, float *dst, int width,
+VCM_SCALAR_REFERENCE void VcmScaleU8ToFloatRowScalar(const uint8_t *src, float *dst, int width,
                                 float scale) {
     for (int x = 0; x < width; ++x) {
         dst[x] = static_cast<float>(src[x]) * scale;
     }
 }
 
-void VcmScaleFloatToU8RowScalar(const float *src, uint8_t *dst, int width,
+VCM_SCALAR_REFERENCE void VcmScaleFloatToU8RowScalar(const float *src, uint8_t *dst, int width,
                                 float scale, float offset) {
     for (int x = 0; x < width; ++x) {
         float v = src[x] * scale + offset;
@@ -71,6 +81,8 @@ void VcmScaleFloatToU8RowScalar(const float *src, uint8_t *dst, int width,
         dst[x] = static_cast<uint8_t>(v + 0.5f);
     }
 }
+
+#undef VCM_SCALAR_REFERENCE
 
 // ---------------------------------------------------------------------------
 // Runtime CPU detection & kernel selection

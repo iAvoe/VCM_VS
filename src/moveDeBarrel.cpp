@@ -120,7 +120,7 @@ static void VS_CC debarrelInit(const VSMap *in, VSMap *out, void **instanceData,
 		for (int i = 0; i < 3; i++)
 			d->abc[i] = -d->abc[i];			
 	}
-	float rNorm = (float)sqrt((double)(width * width + height * height) / 4);
+	float rNorm = (float)sqrt(((double)width * width + (double)height * height) / 4);
 	// create a look up table
 	for ( int h = 0; h < height / 2; h ++)
 	{
@@ -131,8 +131,8 @@ static void VS_CC debarrelInit(const VSMap *in, VSMap *out, void **instanceData,
 			int woff = w * d->nEntries;
 			getSourceCoord(xy, (float) w, (float)h, d->method, rNorm, d->abc);
 
-			x = (int)floor(xy[0]);
-			y = (int)floor(xy[1]);
+			x = xy[0] >= 0 && xy[0] < (double)width / 2 ? (int)floor(xy[0]) : -1;
+			y = xy[1] >= 0 && xy[1] < (double)height / 2 ? (int)floor(xy[1]) : -1;
 
 			
 			if (x >= width / 2 || y >= height / 2 || x < 0 || y < 0)
@@ -297,8 +297,9 @@ static const VSFrame *VS_CC debarrelGetFrame(int n, int activationReason, void *
 				int iCenter = (height / 2) * spitch + width / 2;	// offset from left top to center of frame
 				int oCenter = (height / 2) * dpitch + width / 2;
 				uint8_t min8 = 0, max8 = (uint8_t)255;
-				uint16_t min16 = (uint16_t)(fi->colorFamily == cfYUV ? 16 << (nbits - 8) : 0);
-				uint16_t max16 = (uint16_t)((fi->colorFamily == cfYUV ? 235 : 255) << (nbits - 8));
+				int shift16 = nbytes == 2 ? nbits - 8 : 0;
+				uint16_t min16 = (uint16_t)(fi->colorFamily == cfYUV ? 16 << shift16 : 0);
+				uint16_t max16 = (uint16_t)((fi->colorFamily == cfYUV ? 235 : 255) << shift16);
 				float minf = 0, maxf = 1.0f;
 
 				if (plane > 0 && fi->colorFamily == cfYUV)
@@ -448,7 +449,7 @@ static void VS_CC debarrelFree(void* instanceData, VSCore* core, const VSAPI* vs
 
 static void VS_CC debarrelCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-    DeBarrelData d;
+	DeBarrelData d{};
     DeBarrelData *data;
     int err;
 	int temp;	// used to convert int to bool
@@ -478,6 +479,20 @@ static void VS_CC debarrelCreate(const VSMap *in, VSMap *out, void *userData, VS
 		return;
 	}
 
+	if (vsapi->mapNumElements(in, "abc") != 3
+		|| (int64_t)(d.vi->width / 2) * (d.vi->height / 2) > INT_MAX / 4)
+	{
+		vsapi->mapSetError(out, "DeBarrel: abc needs three coefficients and the frame must fit LUT indexing");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	for (int i = 0; i < 3; i++)
+		if (!std::isfinite((float)vsapi->mapGetFloat(in, "abc", i, nullptr)))
+		{
+			vsapi->mapSetError(out, "DeBarrel: coefficients must be finite");
+			vsapi->freeNode(d.node);
+			return;
+		}
 	d.method = int64ToIntS(vsapi->mapGetInt(in, "method", 0, &err));
 	if (err)
 		d.method = 2;
@@ -570,7 +585,7 @@ static void VS_CC debarrelCreate(const VSMap *in, VSMap *out, void *userData, VS
 		d.dim = (float)( 1.0 - vsapi->mapGetFloat(in, "dim", 0, &err));
 		if (err)
 			d.dim = 0.75;
-		else if (d.dim < 0 || d.dim > 1.0f)
+		else if (!std::isfinite(d.dim) || d.dim < 0 || d.dim > 1.0f)
 		{
 			vsapi->mapSetError(out, "DeBarrel: dim can be 0 to 1.0 only.");
 			vsapi->freeNode(d.node);
@@ -588,8 +603,8 @@ static void VS_CC debarrelCreate(const VSMap *in, VSMap *out, void *userData, VS
     // And when it's not set we want it to default to enabled.
  
 	
-	data = (DeBarrelData *) malloc(sizeof(d));
-    *data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
     // Creates a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's

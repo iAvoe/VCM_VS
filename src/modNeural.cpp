@@ -91,7 +91,7 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 		}
 
 		const VSVideoFormat *fi = &d->vi->format;
-		int plane = fi->colorFamily == cfRGB ? 2 - d->rgb : 0;
+		int plane = fi->colorFamily == cfRGB ? d->rgb : 0;
 
 		const uint8_t *srcp = vsapi->getReadPtr(src, plane);
 		int src_stride = vsapi->getStride(src, plane);
@@ -281,6 +281,7 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 		{
 			
 			std::ofstream ofile;
+			ofile.precision(std::numeric_limits<float>::max_digits10);
 			ofile.open(d->filename);
 
 			if (!ofile.is_open())
@@ -499,6 +500,8 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 			 int nbits = fi->bitsPerSample;
 			 
 
+			 if (bwd < d->xpts || bht < d->ypts)
+				 continue;
 			 if (plane == 0)
 			 {
 				 filloffsets(spitch, 1, offs, d->xpts, d->ypts);
@@ -511,11 +514,11 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 			 sp += (d->ypts / 2) * src_stride;
 			 dp += (d->ypts / 2) * dst_stride;
 
-			 for (int h = d->ypts / 2; h < bht - d->ypts / 2 - 1; h++)
+			 for (int h = d->ypts / 2; h < bht - d->ypts / 2; h++)
 			 {
 				 //int kbw = kb * (xpts / 2);
 
-				 for (int w = d->xpts / 2; w < bwd - d->xpts / 2 - 1; w++)
+				 for (int w = d->xpts / 2; w < bwd - d->xpts / 2; w++)
 				 {
 					 if (nbytes == 1)
 					 {

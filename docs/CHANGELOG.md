@@ -182,7 +182,7 @@ See the Bug Status section below for the full N1–N3 descriptions and fixes.
 ### Round 1 — Automated
 
 - [X] Kernel test (`meson test`)
-  - Scalar versus the SIMD implementations available on the test host passed bit-exact checks.
+  - The original scalar/SIMD test used `1e-6` float tolerance. Round 9 introduced exact bit-pattern comparisons for every supported host ISA.
   - Local Windows x86-64 results cover x86 SIMD. AArch64 NEON execution remains pending.
 
 ### Round 1 — End-to-end (MSVC plugin loaded into VapourSynth)
@@ -326,3 +326,50 @@ Discovered while re-verifying Rounds 3/4 and running runtime probes. All three f
 - Additional runtime testing found that Neural created a one-row scratch frame in the input format, causing a fatal VapourSynth error for YUV420. Replaced it with bounded per-call stack arrays. RGB24, YUV420P10 and GRAYS training/output checks cover the normal paths.
 - MSVC build/link and Meson kernel test passed. The full runtime suite passed, including Neural training/save/read, known center-only weights, malformed/truncated files, failed training frames, failed save opening, invalid kernels and smaller trainer clips. F1QClean/F1QLimit normal creation and missing Rotate angle checks also passed.
 - Heap-leak instrumentation, allocator/FFT planning failure injection and other platforms remain pending. The current SIMD float test uses tolerance comparisons, so its passing result alone does not establish bit-exactness.
+
+## Round 9 complete project-source review
+
+All 61 files in `src/`, both VapourSynth API headers, the build definitions and the test files were read and checked against their callers. Per-file coverage and verification scope are recorded in [CODE_REVIEW.md](CODE_REVIEW.md).
+
+### Spatial filters and generators
+
+- GBlur reads each convolution pass from separate scratch storage and processes the final valid window position.
+- MBlur centers rectangular kernels, scales chroma extents per axis and builds symmetric line offsets with signed rounding. Integer mean accumulation uses a wider accumulator.
+- Median uses complete adaptive-ring extrema, a valid `nth_element` end iterator, bounded scratch storage, ordered NaN handling and the requested plane masks.
+- SaltPepper keeps threshold arithmetic signed and uses the full float chroma range. Veed normalizes its sampled Gaussian kernel. Mean uses the magnitude of negative float averages for tolerance.
+- Variance accepts reference rectangles ending at the frame boundary and processes the final valid local window. Failed reference-frame fetches and empty chroma reference areas are checked.
+- Amp owns typed segmentation buffers, orders NaNs, advances sorted runs and checks border neighbors and reference-clip dimensions.
+- StepFilter applies boost once in each correction path, handles zero means, uses the multiplicative limit threshold and covers the final sliding-window position.
+- Pattern initializes default wavelength and plane colors, handles float RGB spikes and uses wide distance arithmetic. Jitter honors its default type and static mode, initializes speed and releases fetched frames.
+- Grid bounds dash tails and small-frame ticks. Circles uses RGB plane order and subsampled coordinates. ColorBox bounds intermediate integer conversion.
+- Neural uses the selected RGB training plane, saves enough decimal digits for float round trips and covers the final valid inference window.
+- **Fan API correction** changes `plus` and `minus` from integer registration to floating-point registration, matching their implementation and documented range 0.0–0.5.
+
+### Geometry and shared helpers
+
+- Corrected the perspective matrix coefficient in `UnitSq2Quad` and checked finite matrices and inverses.
+- Reform retains fractional translation, covers the last output row/column, checks subsampled sampling bounds and releases failed interpolation setup.
+- Rotate uses bounded angle normalization, finite parameters and floor-based fractional source coordinates.
+- Fisheye initializes full output borders and LUT entries, bounds mapped coordinates and radius conversions, and guards integer shifts in float paths. DeBarrel rejects nonfinite coefficients and guards its float-path shifts.
+- Shared RGB conversion follows VapourSynth planar order. Legacy color helpers use signed chroma arithmetic, bounded casts, matching declarations and a valid byte-order macro.
+- Shared dimming applies the luma offset before integer conversion. Spotlight helpers include the final row/column and use wide circle arithmetic. Symmetric paint checks use destination coordinates.
+- The legacy sharpening helper compiles with matching template declarations and retains fractional output. Hamming window traversal applies each coefficient once and includes axes and outer edges in active and legacy implementations.
+
+### FFT, ownership and SIMD
+
+- F2QBokeh advances padding rows, declares and requests both input dependencies, uses the selected RGB detection channels and checks initialization allocations.
+- F2QSharp uses the requested RGB planes and rejects half-float/nonfinite parameters. F1QClean processes signed float chroma and sorts exceptional values consistently.
+- F2QCorr retains its text stream through instance destruction so out-of-order frame requests remain valid, reports write failures and releases dynamic-library handles.
+- Added factor-buffer, display-buffer and partial-plan checks across the FFT constructors. Constructors use checked instance allocation with explicit node ownership.
+- SIMD arithmetic producing NaNs uses the scalar reference for that vector group. Within each tested compiler build, SIMD and scalar results match in NaN sign and payload.
+- Scalar references stay out of line and compile with auto-vectorization disabled, keeping NaN propagation consistent between whole rows and scalar tails at release optimization levels.
+- Native tests compare float bit patterns across every ISA supported by the host. Added helper regressions for projection corners, motion offsets, Hamming windows, color bounds, dimming and legacy templates.
+- Both Linux CI FFTW builds combine AVX2 and FMA flags. The original CMake property overwrite was reproduced with GCC and corrected DFT/RDFT codelet compilation passed.
+
+### Verification and behavior changes
+
+- MSVC `build.bat` and both Meson tests passed, 2/2. The complete local VapourSynth runtime suite passed, including all nine FFT filters.
+- MSVC and GCC/MinGW passed scalar, dispatch, AVX and AVX2 bit-pattern tests. GCC also passed complete plugin translation-unit syntax checks and the helper regressions.
+- A temporary MSVC AddressSanitizer harness passed 155 constructor success/failure trials with mocked VSAPI ownership tracking and injected instance/aligned/FFTW allocation and plan failures.
+- Output changes include separable Gaussian convolution, centered/symmetric motion kernels, normalized Veed kernels, local-window endpoint coverage, selected RGB planes, generator defaults, perspective mapping, dimming and corrected StepFilter boost. Fan accepts fractional tolerance arguments.
+- Linux/macOS/AArch64 execution, NEON results, wheel installation, exhaustive frame-processing failure injection and FFTW internal arithmetic review remain pending. Historical compiler warnings are present.

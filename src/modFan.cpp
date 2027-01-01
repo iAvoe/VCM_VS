@@ -231,7 +231,7 @@ static void VS_CC fanCreate(const VSMap *in,
 	VSMap *out, void *userData, VSCore *core,
 	const VSAPI *vsapi)
 {
-	FanData d;
+	FanData d{};
 	FanData *data;
 	int temp;
 	int err;
@@ -244,6 +244,12 @@ static void VS_CC fanCreate(const VSMap *in,
 	// vi->format can be 0 if the input clip can change format midstream.
 	if (d.vi->format.colorFamily == cfUndefined) {
 		vsapi->mapSetError(out, "AdaptiveMedian: Compat format input not accepted.");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	if (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32)
+	{
+		vsapi->mapSetError(out, "Fan: floating-point input must use 32-bit samples");
 		vsapi->freeNode(d.node);
 		return;
 	}
@@ -300,7 +306,7 @@ static void VS_CC fanCreate(const VSMap *in,
 	d.plustol = vsapi->mapGetFloat(in, "plus", 0, &err);
 	if (err)
 		d.plustol = 0.02f;
-	else if (d.plustol < 0 ||d.plustol > 0.5f)
+	else if (!std::isfinite(d.plustol) || d.plustol < 0 ||d.plustol > 0.5f)
 	{
 		vsapi->mapSetError(out, "fan: plustol can have a value between 0.0 and 0.5 only");
 		vsapi->freeNode(d.node);
@@ -309,15 +315,15 @@ static void VS_CC fanCreate(const VSMap *in,
 	d.minustol = vsapi->mapGetFloat(in, "minus", 0, &err);
 	if (err)
 		d.minustol = 0.02f;
-	else if (d.minustol < 0 || d.minustol > 0.5f)
+	else if (!std::isfinite(d.minustol) || d.minustol < 0 || d.minustol > 0.5f)
 	{
 		vsapi->mapSetError(out, "fan: minustol can have a value between 0.0 and 0.5 only");
 		vsapi->freeNode(d.node);
 		return;
 	}
 	
-	data = (FanData *)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+	if (!data) return;
 
 	// Create a new filter and returns a reference to it. Always pass on the in and out
 	// arguments or unexpected things may happen. The name should be something that's

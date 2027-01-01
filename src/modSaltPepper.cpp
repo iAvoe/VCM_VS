@@ -83,7 +83,7 @@ void deSalt(finc * dp, int dpitch, const finc *sp, int spitch,
 		for (int w = 1; w < wd - 1; w ++)
 		{
 
-			finc val = sp[hspitch + w] - tolr;
+			float val = (float)sp[hspitch + w] - tolr;
 
 			bool okay = true;
 
@@ -174,7 +174,7 @@ void dePepper(finc * dp, int dpitch, const finc *sp, int spitch,
 		for (int w = 1; w < wd - 1; w ++)
 		{
 
-			finc val = sp[hspitch + w] + tolr;
+			float val = (float)sp[hspitch + w] + tolr;
 
 			bool okay = true;
 
@@ -377,7 +377,7 @@ static const VSFrame *VS_CC saltpepperGetFrame
 					max =  0.5;
 				}
 				// now process
-				float tol = (max * d->tol) / 200;
+				float tol = ((max - min) * d->tol) / 200;
 
 				if( d->planes[plane] == 1 || d->planes[plane] == 3)
 				{				
@@ -422,7 +422,7 @@ static void VS_CC saltpepperCreate(const VSMap *in,
 					VSMap *out, void *userData, VSCore *core,
 					const VSAPI *vsapi) 
 {
-    SaltPepperData d;
+    SaltPepperData d{};
     SaltPepperData *data;
     int temp;
     int err;
@@ -436,6 +436,12 @@ static void VS_CC saltpepperCreate(const VSMap *in,
 	if (d.vi->format.colorFamily == cfUndefined)
 	{
 		vsapi->mapSetError(out, "saltPepper: Compat format not allowed.");
+		vsapi->freeNode(d.node);
+		return;
+	}
+	if (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32)
+	{
+		vsapi->mapSetError(out, "SaltPepper: floating-point input must use 32-bit samples");
 		vsapi->freeNode(d.node);
 		return;
 	}
@@ -500,8 +506,8 @@ static void VS_CC saltpepperCreate(const VSMap *in,
 	    // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
 	
-    data =   (SaltPepperData * ) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
     // Create a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's

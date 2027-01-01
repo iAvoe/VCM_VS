@@ -46,7 +46,7 @@ void drawDashedLine( finc * dp, int length, int pitch, finc val, int ldash)
 
 	for ( int l = 0, lpitch = 0; l < length; l += ldash + ldash)
 
-		for( int m = 0, lpitch = l * pitch; m < ldash; m ++, lpitch += pitch)
+		for (int m = 0, lpitch = l * pitch; m < ldash && l + m < length; m++, lpitch += pitch)
 
 			dp[lpitch] = val;
 }
@@ -135,11 +135,14 @@ void DrawCenteredGridLines(finc * dp, int dpitch, int wd, int ht, int kb,
 //.............................................................................................
 
 template < typename finc>
-void DrawAxisScale( finc * dp, int dpitch, int wd, int ht, int kb,			  
+void DrawAxisScale( finc * dp, int dpitch, int wd, int ht, int kb,
 							int modbold, int moddash, int ginterval,
 							finc bold, finc dash, finc dot,
 							int lbold, int ldash, int ldot)
 {
+	lbold = VSMIN(lbold, wd);
+	ldash = VSMIN(ldash, wd);
+	ldot = VSMIN(ldot, wd);
 	int gridpitch = ginterval * dpitch;
 
 	int center = ht / 2 * dpitch;

@@ -89,7 +89,14 @@ class LessThan{
 	template <typename finc>
 	bool operator()( const finc *f1,const finc *f2)
 	//bool operator()( const unsigned char *f1,const unsigned char *f2)
-				{ return *f1 < *f2; }
+				{
+					if constexpr (std::is_floating_point<finc>::value)
+					{
+						if (std::isnan(*f1)) return false;
+						if (std::isnan(*f2)) return true;
+					}
+					return *f1 < *f2;
+				}
 };
 /*
 template <typename finc>
@@ -120,7 +127,7 @@ void SegmentSmooth(finc * dstr, int dspitch,
 			for ( int hh = -1, hhpitch = -pitch; hh < 2; hh ++, hhpitch += pitch)
 			{
 
-				for ( char ww = - 1; ww < 2; ww++)
+				for (int ww = -1; ww < 2; ww++)
 				{
 
 					if( h + hh >= 0 && h + hh < hgt && w + ww >= 0 && w + ww < wdth)
@@ -292,23 +299,31 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
         // would be better.
        
 
-		int psize = height * width ;
+		if ((int64_t)width * height > INT_MAX)
+		{
+			vsapi->freeFrame(src);
+			if (d->sclip) vsapi->freeFrame(s2frame);
+			vsapi->freeFrame(dst);
+			vsapi->setFilterError("Amp: frame has too many samples for segmentation", frameCtx);
+			return nullptr;
+		}
+		int psize = height * width;
+		try
+		{
 		// get a work frame to serve as buffers
-		VSFrame *work = vsapi->newVideoFrame(fi, width * ( sizeof(int) + sizeof(int) + 1 + sizeof(void*) + fi->bytesPerSample), height, src, core);
-		uint8_t* wp = vsapi->getWritePtr(work, 0);
+		std::vector<int> distanceStorage(psize), tagStorage(psize);
+		std::vector<char> watershedStorage(psize);
 		// for large buffers it seems asking a new video frame is faster
 		//	vs_aligned_malloc <uint8_t>(psize * (sizeof(int) + sizeof(int) + 8 + sizeof(void*) + fi->bytesPerSample), 32);
 			
 		// specify pointers to individual buffers
-		int * dist = (int *)wp;			// - wp
+		int *dist = distanceStorage.data();
 		//	int * dist = ( int *) malloc (sizeof(int) * psize);
-		int * tag = dist + psize;// = wp + sizeof int * psize
+		int *tag = tagStorage.data();
 	//	int * tag = ( int *) malloc (sizeof(int) * psize);
-		char * ws = (char *)(tag + psize);		// wp + (sizeof int + sizeof int) * psize
+		char *ws = watershedStorage.data();
 	//	char * ws = ( char *) malloc(psize);
-		const uint8_t ** pixelsort8 = (const uint8_t **)(ws + psize);	//  wp + (sizeof int + sizeof int) * psize) + psize
 	//	const uint8_t ** pixelsort8 = ( const uint8_t **) malloc(psize * sizeof(void *));
-		uint8_t * buf8 = (uint8_t *)(pixelsort8 + psize);	//  wp + (sizeof int + sizeof int) * psize) + psize + (sixe of void *) * psize
 															// wp + psize( sizeof int + sizeofint + 1 + sizeof void*)
 	//	uint8_t * buf8 = ( uint8_t *) malloc(psize * fi->bytesPerSample);
 		
@@ -328,6 +343,8 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
             int kb = fi->bytesPerSample;
 			int pitch = src_stride / kb;
 			const uint8_t * s2ptr = d->sclip ? vsapi->getReadPtr(s2frame, plane) : srcp;
+			int segmentPitch = vsapi->getStride(s2frame, plane) / kb;
+			int outputPitch = dst_stride / kb;
 			
 			if ( d->sm[plane] == 0 && d->sh[plane] != 0)
 			{
@@ -346,13 +363,15 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
 						const uint8_t * sp = srcp;
 						uint8_t * dp = dstp;
 						// char * ws = ws8;
-						const uint8_t ** pixelsort = pixelsort8;
-						uint8_t * buf = buf8;
+						std::vector<const uint8_t*> sorted((size_t)wd * ht);
+						std::vector<uint8_t> samples((size_t)wd * ht);
+						const uint8_t **pixelsort = sorted.data();
+						uint8_t *buf = samples.data();
 						const uint8_t * s2p = s2ptr;
 						uint8_t min = 0, max = (1 << nb) - 1;
 					
 						// uses appropriate frame as d->sclip points to that clip frame
-						preSegmentProcess(buf, wd, s2p , pitch,
+						preSegmentProcess(buf, wd, s2p , segmentPitch,
 									 wd, ht,  pixelsort);
 
 						WSSegment( pixelsort, buf, tag, dist, ws, ht, wd, d->connect4);
@@ -361,7 +380,7 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
 
 							fillBuffer(buf,wd, sp, pitch,wd, ht);
 
-						postSegmentProcess(dp , pitch, sp, pitch, wd, ht,
+						postSegmentProcess(dp , outputPitch, sp, pitch, wd, ht,
 									  buf, tag, ws, wd, d->sm[plane],d-> sh[plane], min, max ); 
 			
 					}
@@ -372,13 +391,15 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
 						const uint16_t * sp = ( uint16_t *)srcp;
 						uint16_t * dp = ( uint16_t *)dstp;
 						
-						const uint16_t ** pixelsort = (const uint16_t **) pixelsort8;
-						uint16_t * buf = ( uint16_t *) buf8;
+						std::vector<const uint16_t*> sorted((size_t)wd * ht);
+						std::vector<uint16_t> samples((size_t)wd * ht);
+						const uint16_t **pixelsort = sorted.data();
+						uint16_t *buf = samples.data();
 						const uint16_t * s2p = ( uint16_t *)s2ptr;
 						uint16_t min = 0, max = (1 << nb) - 1;
 						
 						// uses appropriate frame as d->sclip points to that clip frame
-						preSegmentProcess(buf, wd, s2p , pitch,	wd, ht,  pixelsort);
+						preSegmentProcess(buf, wd, s2p , segmentPitch, wd, ht, pixelsort);
 
 						WSSegment( pixelsort, buf, tag, dist, ws, ht, wd, d->connect4);
 
@@ -386,7 +407,7 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
 
 							fillBuffer(buf,wd, sp, pitch,wd, ht);
 
-						postSegmentProcess(dp , pitch, sp, pitch, wd, ht,
+						postSegmentProcess(dp , outputPitch, sp, pitch, wd, ht,
 									  buf, tag, ws, wd, d->sm[plane],d-> sh[plane], min, max ); 
 			
 					}
@@ -398,13 +419,15 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
 					const float * sp = ( float *)srcp;
 						float * dp = (float *)dstp;
 					//	float * ws = ( float *)ws8;
-						const float ** pixelsort = (const float **) pixelsort8;
-						float * buf = ( float *) buf8; 
+						std::vector<const float*> sorted((size_t)wd * ht);
+						std::vector<float> samples((size_t)wd * ht);
+						const float **pixelsort = sorted.data();
+						float *buf = samples.data();
 						const float * s2p = ( float *)s2ptr;
 						float min = plane == 0 || fi->colorFamily == cfRGB ? 0.0f : -0.5f;
 						float max = plane == 0 || fi->colorFamily == cfRGB ? 1.0f :  0.5f;
 					// uses appropriate frame as d->sclip points to that clip frame
-						preSegmentProcess(buf, wd, s2p , pitch, wd, ht,  pixelsort);
+						preSegmentProcess(buf, wd, s2p , segmentPitch, wd, ht, pixelsort);
 
 						WSSegment( pixelsort, buf, tag, dist, ws, ht, wd, d->connect4);
 
@@ -412,7 +435,7 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
 
 							fillBuffer(buf,wd, sp, pitch,wd, ht);
 
-						postSegmentProcess(dp , pitch, sp, pitch, wd, ht,
+						postSegmentProcess(dp , outputPitch, sp, pitch, wd, ht,
 									  buf, tag, ws, wd, d->sm[plane],d-> sh[plane],min, max ); 
 			
 					}
@@ -429,7 +452,15 @@ static const VSFrame *VS_CC amplitudeGetFrame(int n, int activationReason, void 
 	//	free (buf8);
 	//	free (dist);
 	//	free(tag);
-		vsapi->freeFrame(work);
+		}
+		catch (const std::bad_alloc &)
+		{
+			vsapi->freeFrame(dst);
+			vsapi->freeFrame(src);
+			if (d->sclip) vsapi->freeFrame(s2frame);
+			vsapi->setFilterError("Amp: segmentation buffer allocation failed", frameCtx);
+			return nullptr;
+		}
 	//	vs_aligned_free(wp);
 		vsapi->freeFrame(src);
 		if (d->sclip)
@@ -456,7 +487,7 @@ static void VS_CC amplitudeFree(void *instanceData, VSCore *core, const VSAPI *v
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC amplitudeCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi) 
 {
-    AmplitudeData d;
+	AmplitudeData d{};
     AmplitudeData *data;
     int err;
 	int temp;
@@ -592,7 +623,8 @@ static void VS_CC amplitudeCreate(const VSMap *in, VSMap *out, void *userData, V
 
 		 d.vi[1] = vsapi->getVideoInfo(d.node[1]);
 
-		if (!isConstantVideoFormat(d.vi[0]) || !isSameVideoFormat(&(d.vi[0])->format, &(d.vi[1])->format) || d.vi[0]->numFrames != d.vi[1]->numFrames )
+		if (!isConstantVideoFormat(d.vi[0]) || !isConstantVideoFormat(d.vi[1])
+			|| !isSameVideoInfo(d.vi[0], d.vi[1]))
 		{
 			vsapi->mapSetError(out, "Amp: for use clip option both clips must have constant and identical formats and same number of frames");
 			vsapi->freeNode(d.node[0]);
@@ -613,8 +645,8 @@ static void VS_CC amplitudeCreate(const VSMap *in, VSMap *out, void *userData, V
 
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = (AmplitudeData *) malloc (sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node[0], d.node[1]});
+    if (!data) return;
 
     // Creates a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's

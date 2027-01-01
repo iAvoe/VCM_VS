@@ -74,6 +74,11 @@ public:
 	template <typename finc>
 	bool operator()(const finc* f1, const finc* f2)	
 	{
+		if constexpr (std::is_floating_point<finc>::value)
+		{
+			if (std::isnan(*f1)) return false;
+			if (std::isnan(*f2)) return true;
+		}
 		return *f1 < *f2;
 	}
 };
@@ -363,7 +368,8 @@ static const VSFrame *VS_CC f1qcleanGetFrame(int n, int activationReason, void *
 
 				const float* sp = (const float*)srcp;
 
-				float max = 1.0f, min = 0.0f;
+				float max = fi->colorFamily == cfYUV && p > 0 ? 0.5f : 1.0f;
+				float min = fi->colorFamily == cfYUV && p > 0 ? -0.5f : 0.0f;
 
 				f1qCleanProcessFull(d, sp, dp, pitch,
 					wd, ht, min, max);
@@ -474,8 +480,8 @@ static void VS_CC f1qcleanCreate(const VSMap *in, VSMap *out, void *userData, VS
 
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = (F1QClean *) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
 	{ void *_vcm_inst = data; f1qcleanInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
 	{ VSFilterDependency deps[] = { { data->node, rpGeneral } }; vsapi->createVideoFilter(out, "F1QClean", data->vi, f1qcleanGetFrame, f1qcleanFree, fmParallelRequests, deps, 1, data, core); }
@@ -562,8 +568,8 @@ static void VS_CC f1qlimitCreate(const VSMap* in, VSMap* out, void* userData, VS
 
 	// I usually keep the filter data struct on the stack and don't allocate it
 	// until all the input validation is done.
-	data = (F1QClean*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+	if (!data) return;
 
 	{ void *_vcm_inst = data; f1qcleanInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
 	{ VSFilterDependency deps[] = { { data->node, rpGeneral } }; vsapi->createVideoFilter(out, "F1QLimit", data->vi, f1qcleanGetFrame, f1qcleanFree, fmParallelRequests, deps, 1, data, core); }

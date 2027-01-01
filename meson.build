@@ -39,8 +39,19 @@ elif cpu == 'aarch64'
     gnu_symbol_visibility : 'hidden')
 endif
 
+# Stable scalar references are also used for SIMD tails and NaN groups.
+scalar_cpp_args = ['-fno-tree-vectorize']
+if cxx.get_id() == 'msvc'
+  scalar_cpp_args = ['/Qvec-']
+elif msvc
+  scalar_cpp_args = ['/clang:-fno-vectorize', '/clang:-fno-slp-vectorize']
+elif cxx.get_id() == 'clang'
+  scalar_cpp_args = ['-fno-vectorize', '-fno-slp-vectorize']
+endif
+
 core = static_library('vcm_core', 'src/vcm_simd.cpp',
   include_directories : incs,
+  cpp_args : scalar_cpp_args,
   link_with : simd_libs,
   gnu_symbol_visibility : 'hidden')
 
@@ -109,3 +120,8 @@ test_core = executable('test_kernels', 'test/test_kernels.cpp',
   include_directories : incs,
   link_with : core)
 test('kernels', test_core)
+
+test_helpers = executable('test_helpers', 'test/test_helpers.cpp',
+  include_directories : incs,
+  link_with : core)
+test('helpers', test_helpers)

@@ -18,62 +18,19 @@ float getVariance(finc* sp, int* Offsets, int noff, float avg);
 
 int makeLinearLUT(int* offsets, int pitch, int xcoord, int ycoord)
 {
-	int count = 0, npoints = 0;
-	
-	int absx = abs(xcoord), absy = abs(ycoord);
-
-	if (absx < absy)
+	int radius = VSMAX(abs(xcoord), abs(ycoord));
+	if (radius == 0)
 	{
-		npoints = 2 * absy + 1;
-
-		if (xcoord == 0)
-		{
-			// xcoord = 0. So avoid divide by zero
-			for (int i = 0; i < npoints; i++)
-			{
-				offsets[i] = (i - npoints / 2) * pitch;
-				count++;
-			}
-		}
-
-		else
-		{
-			for (int i = 0; i < npoints; i++)
-			{
-				offsets[i] = (absy / ycoord) * (i - npoints / 2) * pitch
-					+ absx / xcoord * (((i - npoints / 2) * absx
-						+ (absy / 2)) / absy);
-				count++;
-			}
-		}
-
+		offsets[0] = 0;
+		return 1;
 	}
-	else
+	for (int i = -radius; i <= radius; i++)
 	{
-		npoints = 2 * absx + 1;
-		if (ycoord == 0)	// avoid div by zero
-		{
-
-			for (int i = 0; i < npoints; i++)
-			{
-				offsets[i] = (i - npoints / 2);
-				count++;
-			}
-		}
-
-		else
-		{
-			for (int i = 0; i < npoints; i++)
-			{
-				offsets[i] = (absx / xcoord) * (i - npoints / 2)
-					+ (absy / ycoord) * pitch * (((i - npoints / 2) * absy
-						+ (absx / 2)) / absx);
-				count++;
-			}
-		}
+		int x = (int)std::lround((double)i * xcoord / radius);
+		int y = (int)std::lround((double)i * ycoord / radius);
+		offsets[i + radius] = y * pitch + x;
 	}
-
-	return count;
+	return 2 * radius + 1;
 }
 		//definitions
 // makes offsets table from left top corner of grid and adds coffset to bring them to any point required
@@ -120,14 +77,15 @@ int makeCircularLUT(int* cOff, int pitch, int rad, int coffset)
 template <typename finc>
 float getMeanValue(const finc* sp, int* offsets, int noff)
 {
-	float sum = 0;
+	using Sum = typename std::conditional<std::is_integral<finc>::value, double, float>::type;
+	Sum sum = 0;
 
 	if (noff <= 0)
 		return 0;
 
 	for (int i = 0; i < noff; i++)
 
-		sum += (float)sp[offsets[i]];
+		sum += sp[offsets[i]];
 
 	return (sum / noff);
 }

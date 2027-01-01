@@ -71,7 +71,7 @@ static void VS_CC rotateInit(const VSMap *in, VSMap *out, void **instanceData,
 			//lanczos  opted 6 X 6 points per interpolation
 		d->lbuf = (float*) vs_aligned_malloc<float> ((d->pquant + 1) * d->span * sizeof(float), 32);		
 
-		LanczosCoeff( d->lbuf, d->span, d->pquant);
+		if (d->lbuf) LanczosCoeff(d->lbuf, d->span, d->pquant);
 	}
 
 	else if ( d->intq == 2  )
@@ -81,7 +81,7 @@ static void VS_CC rotateInit(const VSMap *in, VSMap *out, void **instanceData,
 			//4 points available for interpolating a value
 		d->lbuf = (float*)vs_aligned_malloc<float>((d->pquant + 1) * d->span * sizeof(float), 32);
 
-		CubicIntCoeff( d->lbuf, d->pquant);
+		if (d->lbuf) CubicIntCoeff(d->lbuf, d->pquant);
 	}
 
 	else if( d->intq == 1)
@@ -90,13 +90,15 @@ static void VS_CC rotateInit(const VSMap *in, VSMap *out, void **instanceData,
 
 		d->lbuf = (float*)vs_aligned_malloc<float>((d->pquant + 1) * d->span * sizeof(float), 32);
 
-		LinearIntCoeff( d->lbuf, d->pquant);
+		if (d->lbuf) LinearIntCoeff(d->lbuf, d->pquant);
 	}
 	else
 	{
 		d->span = 0;
 		d->lbuf = NULL;
 	}
+	if (d->intq > 0 && !d->lbuf)
+		vsapi->mapSetError(out, "Rotate: interpolation allocation failed");
 }
 
 // This is the main function that gets called when a frame should be produced. It will, in most cases, get
@@ -153,39 +155,24 @@ static const VSFrame *VS_CC rotateGetFrame(int n, int activationReason, void *in
 		}
 
 		// compute rotational coordinates for the current frame
-		float dd = d->dd + n * d->dinc;		
-
-		if (dd > 0)
-		{
-			while ( dd >= 360 )
-			{
-				dd = dd - 360;
-			}
-		}
-
-		else
-		{
-			while ( dd < 0 )
-			{
-				dd = dd + 360;
-			}
-		}
+		float dd = (float)std::fmod((double)d->dd + (double)n * d->dinc, 360.0);
 		float sinalfa = sin( (dd * M_PI ) / 180);
 		float cosalfa = cos( (dd * M_PI ) / 180);
 
 		for ( int h = d->ty; h < d->ty + d->ht; h ++)
 		{
-			float hsinalfa = ( h - d->axy) * sinalfa;
-			float hcosalfa = ( h - d->axy) * cosalfa;
+			float hsinalfa = ((float)h - d->axy) * sinalfa;
+			float hcosalfa = ((float)h - d->axy) * cosalfa;
 
 			for( int w = d->lx; w < d->lx + d->wd; w ++)
 			{
 				// h & w are coordinates after rotation. get their coordinates prior to rotation. 
-				float newx = d->axx + ( w - d->axx) * cosalfa - hsinalfa;
+				float newx = d->axx + ((float)w - d->axx) * cosalfa - hsinalfa;
 
-				int intx =  (int) newx;			
-
-				float newy = d->axy + (w - d->axx) * sinalfa + hcosalfa ;
+				float newy = d->axy + ((float)w - d->axx) * sinalfa + hcosalfa;
+				if (!(newx >= 0 && newx < (double)width && newy >= 0 && newy < (double)height))
+					continue;
+				int intx = (int)newx;
 
 				int inty = (int)newy;
 				// check within frame
@@ -348,7 +335,7 @@ static void VS_CC rotateFree(void *instanceData, VSCore *core, const VSAPI *vsap
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC rotateCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi) {
-    RotateData d;
+	RotateData d{};
     RotateData *data;
     int err;
 
@@ -358,7 +345,7 @@ static void VS_CC rotateCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 
     // In this first version we only want to handle 8bit integer formats. Note that
     // vi->format can be 0 if the input clip can change format midstream.
-    if (!isConstantVideoFormat(d.vi[0] ) ) 
+	if (!isConstantVideoFormat(d.vi[0]) || (d.vi[0]->format.sampleType == stFloat && d.vi[0]->format.bitsPerSample != 32))
 	{
         vsapi->mapSetError(out, "rotate: only constant format input supported");
         vsapi->freeNode(d.node[0]);
@@ -370,7 +357,7 @@ static void VS_CC rotateCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 
     // In this first version we only want to handle 8bit integer formats. Note that
     // vi->format can be 0 if the input clip can change format midstream.
-    if (!isSameVideoFormat(&(d.vi[0])->format, &(d.vi[1])->format))
+	if (!isConstantVideoFormat(d.vi[1]) || !isSameVideoFormat(&(d.vi[0])->format, &(d.vi[1])->format))
 	{
         vsapi->mapSetError(out, "rotate: background clip bkg must have same format as main clip");
         vsapi->freeNode(d.node[0]);
@@ -396,6 +383,13 @@ static void VS_CC rotateCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 	if(err)
 	{
 		d.dinc = 0.0;
+	}
+	if (!std::isfinite(d.dd) || !std::isfinite(d.dinc))
+	{
+		vsapi->mapSetError(out, "Rotate: angle and dinc must be finite");
+		vsapi->freeNode(d.node[0]);
+		vsapi->freeNode(d.node[1]);
+		return;
 	}
 
 	d.lx = int64ToIntS(vsapi->mapGetInt(in, "lx", 0, &err));
@@ -462,8 +456,8 @@ static void VS_CC rotateCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = (RotateData *) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node[0], d.node[1]});
+    if (!data) return;
 
     // Creates a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's
@@ -479,7 +473,7 @@ static void VS_CC rotateCreate(const VSMap *in, VSMap *out, void *userData, VSCo
     // prefetch (such as a cache filter).
     // If your filter is really fast (such as a filter that only resorts frames) you should set the
     // nfNoCache flag to make the caching work smoother.
-    { void *_vcm_inst = data; rotateInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
+	{ void *_vcm_inst = data; rotateInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) { rotateFree(data, core, vsapi); return; } }
     { VSFilterDependency deps[] = { { data->node[0], rpGeneral }, { data->node[1], rpGeneral } }; vsapi->createVideoFilter(out, "Rotate", data->vi[0], rotateGetFrame, rotateFree, fmParallel, deps, 2, data, core); }
 }
 

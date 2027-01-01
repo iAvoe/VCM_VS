@@ -72,7 +72,7 @@ void getHistFromWindow8 ( const uint8_t * fp,int fpitch,
 		// populates buf with a normalized histogram. 
 	
 		// normalized increment for each count
-	float norminc = 1.0f / ( wd * ht );
+	float norminc = 1.0f / ((float)wd * ht);
 		// zero out buffer
 	for(int h = 0; h < 1 << nb; h ++)
 		
@@ -98,7 +98,7 @@ void getHistFromWindow16 ( const uint16_t * fp, int fpitch,
 {
 		// populates buf with a normalized histogram.
 	// normalized increment for each count
-	float norminc = 1.0f / ( wd * ht );
+	float norminc = 1.0f / ((float)wd * ht);
 	int shift =  nb - 12;
 	if( nb <= 12)
 	{		
@@ -156,7 +156,7 @@ void getHistFromWindowf ( const float * fp, int fpitch,
 		// populates buf with a normalized histogram. 
 	int max = (1 << nb) - 1;
 		// normalized increment for each count
-	float norminc = 1.0f / ( wd * ht );
+	float norminc = 1.0f / ((float)wd * ht);
 		// zero out buffer
 	for(int h = 0; h < (1 << nb); h ++)
 		

@@ -20,7 +20,10 @@ int VcmAffineClampFloatRowAvx2(const float *src, float *dst, int width,
         v = _mm256_blendv_ps(v, vlo, loMask);
         const __m256 hiMask = _mm256_cmp_ps(v, vhi, _CMP_GT_OQ);
         v = _mm256_blendv_ps(v, vhi, hiMask);
-        _mm256_storeu_ps(dst + x, v);
+        if (_mm256_movemask_ps(_mm256_cmp_ps(v, v, _CMP_UNORD_Q)))
+            VcmAffineClampFloatRowScalar(src + x, dst + x, 8, mul, add, lo, hi);
+        else
+            _mm256_storeu_ps(dst + x, v);
     }
     return x;
 }
@@ -31,7 +34,11 @@ int VcmMulFloatRowAvx2(const float *src, const float *wt, float *dst,
     for (; x + 8 <= width; x += 8) {
         __m256 a = _mm256_loadu_ps(src + x);
         __m256 b = _mm256_loadu_ps(wt + x);
-        _mm256_storeu_ps(dst + x, _mm256_mul_ps(a, b));
+        const __m256 product = _mm256_mul_ps(a, b);
+        if (_mm256_movemask_ps(_mm256_cmp_ps(product, product, _CMP_UNORD_Q)))
+            VcmMulFloatRowScalar(src + x, wt + x, dst + x, 8);
+        else
+            _mm256_storeu_ps(dst + x, product);
     }
     return x;
 }
@@ -45,7 +52,11 @@ int VcmComplexMulRealRowAvx2(const float *cpx, const float *gain, float *dst,
         __m128 g_lo = _mm_unpacklo_ps(g, g);
         __m128 g_hi = _mm_unpackhi_ps(g, g);
         __m256 vg = _mm256_set_m128(g_hi, g_lo);
-        _mm256_storeu_ps(dst + 2 * i, _mm256_mul_ps(v, vg));
+        const __m256 product = _mm256_mul_ps(v, vg);
+        if (_mm256_movemask_ps(_mm256_cmp_ps(product, product, _CMP_UNORD_Q)))
+            VcmComplexMulRealRowScalar(cpx + 2 * i, gain + i, dst + 2 * i, 4);
+        else
+            _mm256_storeu_ps(dst + 2 * i, product);
     }
     return i;
 }
@@ -60,7 +71,11 @@ int VcmConvolveHFloatRowAvx2(const float *src, const float *kern, int ksize,
             __m256 w = _mm256_set1_ps(kern[k]);
             acc = _mm256_add_ps(acc, _mm256_mul_ps(s, w));
         }
-        _mm256_storeu_ps(dst + x, acc);
+        // Match scalar NaN payload propagation when several terms are NaN.
+        if (_mm256_movemask_ps(_mm256_cmp_ps(acc, acc, _CMP_UNORD_Q)))
+            VcmConvolveHFloatRowScalar(src + x, kern, ksize, dst + x, 8);
+        else
+            _mm256_storeu_ps(dst + x, acc);
     }
     return x;
 }
@@ -73,7 +88,11 @@ int VcmBlendFloatRowAvx2(const float *a, const float *b, float *dst, int width,
     for (; x + 8 <= width; x += 8) {
         __m256 pa = _mm256_mul_ps(_mm256_loadu_ps(a + x), va);
         __m256 pb = _mm256_mul_ps(_mm256_loadu_ps(b + x), vb);
-        _mm256_storeu_ps(dst + x, _mm256_add_ps(pa, pb));
+        const __m256 sum = _mm256_add_ps(pa, pb);
+        if (_mm256_movemask_ps(_mm256_cmp_ps(sum, sum, _CMP_UNORD_Q)))
+            VcmBlendFloatRowScalar(a + x, b + x, dst + x, 8, alpha);
+        else
+            _mm256_storeu_ps(dst + x, sum);
     }
     return x;
 }
@@ -88,7 +107,10 @@ int VcmAbsDiffFloatRowAvx2(const float *a, const float *b, float *dst,
         // Scalar uses (d < 0 ? -d : d); keep NaN payload/sign identical.
         const __m256 negMask = _mm256_cmp_ps(d, zero, _CMP_LT_OQ);
         const __m256 absd = _mm256_and_ps(d, signmask);
-        _mm256_storeu_ps(dst + x, _mm256_blendv_ps(d, absd, negMask));
+        if (_mm256_movemask_ps(_mm256_cmp_ps(d, d, _CMP_UNORD_Q)))
+            VcmAbsDiffFloatRowScalar(a + x, b + x, dst + x, 8);
+        else
+            _mm256_storeu_ps(dst + x, _mm256_blendv_ps(d, absd, negMask));
     }
     return x;
 }

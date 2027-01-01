@@ -105,6 +105,13 @@ static void VS_CC f1quiverInit(const VSMap *in, VSMap *out, void **instanceData,
 	int * facbuf = (int *) vs_aligned_malloc <int>(sizeof( int) *64, 32);	//maximum 64 factors, in this buf values filled are pairs of first is factor, second is dividend to be factored. At 
 								// a value of 1 no more factors	
 	//	wbest dimensions for speed. make sure starting with even number for width
+	if (!facbuf)
+	{
+		vsapi->mapSetError(out, "F1Quiver: factor allocation failed");
+		vsapi->freeNode(d->node);
+		free(d);
+		return;
+	}
 	int wdEven = ((d->vi->width + 1) >> 1) << 1;
 	d->wbest = getBestDim(wdEven, facbuf);
 	
@@ -477,6 +484,13 @@ static const VSFrame* VS_CC f1qtestGetFrame(int n, int activationReason, void *i
 			std::lock_guard<std::mutex> guard(g_mutex);
 			powerspect = (float*)d->fftwf_malloc(sizeof(float) * iwidth);
 		}
+		if (!powerspect)
+		{
+			vsapi->freeFrame(src);
+			vsapi->freeFrame(dst);
+			vsapi->setFilterError("F1Quiver: power spectrum allocation failed", frameCtx);
+			return nullptr;
+		}
 
 		if (fi->sampleType == stInteger)
 		{
@@ -676,7 +690,7 @@ static void VS_CC f1quiverFree(void *instanceData, VSCore *core, const VSAPI *vs
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f1quiverCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-    F1QuiverData d;
+    F1QuiverData d{};
     F1QuiverData *data;
     int err;
 	int temp;
@@ -768,10 +782,10 @@ static void VS_CC f1quiverCreate(const VSMap *in, VSMap *out, void *userData, VS
 	d.nrows = int64ToIntS(vsapi->mapGetInt(in, "nrows", 0, &err));
 
 	if(err)
-		d.nrows = d.vi->height / 2;
+		d.nrows = VSMAX(1, VSMIN(d.vi->height / 2, d.vi->height - d.row));
 	else
 	{
-		if(d.nrows < 1 || d.row + d.nrows > d.vi->height)
+		if(d.nrows < 1 || d.nrows > d.vi->height - d.row)
 		{
 			
 			vsapi->mapSetError(out, "F1Quiver: nrows must be one or more and strow +  nrows must be within frame height");
@@ -795,7 +809,7 @@ static void VS_CC f1quiverCreate(const VSMap *in, VSMap *out, void *userData, VS
 			d.gamma = 0.05f;
 		else
 		{
-			if(d.gamma < 0.00001f || d.gamma > 1.0f)
+			if(!std::isfinite(d.gamma) || d.gamma < 0.00001f || d.gamma > 1.0f)
 			{
 			
 				vsapi->mapSetError(out, "F1Quiver: gamma must be +ve and less than 1.0");
@@ -869,7 +883,7 @@ static void VS_CC f1quiverCreate(const VSMap *in, VSMap *out, void *userData, VS
 				vsapi->freeNode(d.node);
 				return;
 			}
-			else if (d.Fspec[i] == 3 && (d.Fspec[i + 2] <= 0 || d.Fspec[i + 2] > 100))
+			else if ((d.Fspec[i] == 3 || d.Fspec[i] == 4) && (d.Fspec[i + 2] <= 0 || d.Fspec[i + 2] > 100))
 			{
 				vsapi->mapSetError(out, "F1Quiver: bandwidth being %age of freq the third value of filter pair should be 1 to 100 only ");
 				vsapi->freeNode(d.node);
@@ -890,8 +904,8 @@ static void VS_CC f1quiverCreate(const VSMap *in, VSMap *out, void *userData, VS
 	
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = (F1QuiverData *) malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
 	{ void *_vcm_inst = data; f1quiverInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
 	if(d.test)

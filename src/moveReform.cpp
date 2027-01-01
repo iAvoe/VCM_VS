@@ -40,7 +40,7 @@ typedef struct {
 	int pquant;
 	int span, quantiles;
 	// convertion from unit square to frame coordinates
-	int transx, transy;
+	float transx, transy;
 	float scalex, scaley;
 	// limits of search
 	int sxmin, sxmax, symin, symax;
@@ -69,20 +69,20 @@ static void VS_CC reformInit(const VSMap *in, VSMap *out, void **instanceData, V
 	{
 		d->span = 6;
 		d->lbuf = vs_aligned_malloc <float>((d->pquant + 1) * d->span * sizeof(float), 32);
-		LanczosCoeff(d->lbuf, d->span, d->pquant);
+		if (d->lbuf) LanczosCoeff(d->lbuf, d->span, d->pquant);
 	}
 	else if (d->intq == 2)
 	{
 		d->span = 4;
 		d->lbuf = vs_aligned_malloc<float>((d->pquant + 1) * d->span * sizeof(float), 32);
-		CubicIntCoeff(d->lbuf, d->pquant);
+		if (d->lbuf) CubicIntCoeff(d->lbuf, d->pquant);
 	}
 
 	else if (d->intq == 1)
 	{
 		d->span = 2;
 		d->lbuf = vs_aligned_malloc <float>((d->pquant + 1) * d->span * sizeof(float), 32);
-		LinearIntCoeff(d->lbuf, d->pquant);
+		if (d->lbuf) LinearIntCoeff(d->lbuf, d->pquant);
 	}
 	else // d->intq == 0 nearest point
 	{
@@ -91,6 +91,11 @@ static void VS_CC reformInit(const VSMap *in, VSMap *out, void **instanceData, V
 	}
 
 	// generate forward and inverse matrices 
+	if (d->intq > 0 && !d->lbuf)
+	{
+		vsapi->mapSetError(out, "Reform: interpolation allocation failed");
+		return;
+	}
 	if (d->q2r)
 	{
 		d->transx = -d->rect[0][0];	// lx
@@ -117,22 +122,17 @@ static void VS_CC reformInit(const VSMap *in, VSMap *out, void **instanceData, V
 	{
 
 		vsapi->mapSetError(out, " reform: Un invertible Matrix. Check your params");
-		vsapi->freeNode(d->node[0]);
-		vsapi->freeNode(d->node[1]);
-		if (d->lbuf != NULL)
-			vs_aligned_free(d->lbuf);
-		free(d);
 		return;
 	}
 
 
-	int minRectX = VSMAX(VSMIN(d->rect[0][0], d->rect[1][0]), 0);
-	int maxRectX = VSMIN(VSMAX(d->rect[0][0], d->rect[1][0]), width - 1);
-	int minRectY = VSMAX(VSMIN(d->rect[0][1], d->rect[1][1]), 0);
-	int maxRectY = VSMIN(VSMAX(d->rect[0][1], d->rect[1][1]), height - 1);
+	int minRectX = (int)std::clamp<double>(std::ceil(VSMIN(d->rect[0][0], d->rect[1][0])), 0, width);
+	int maxRectX = (int)std::clamp<double>(std::floor(VSMAX(d->rect[0][0], d->rect[1][0])), -1, width - 1);
+	int minRectY = (int)std::clamp<double>(std::ceil(VSMIN(d->rect[0][1], d->rect[1][1])), 0, height);
+	int maxRectY = (int)std::clamp<double>(std::floor(VSMAX(d->rect[0][1], d->rect[1][1])), -1, height - 1);
 
 
-	int minQuadX = d->quad[0][0], maxQuadX = d->quad[0][0], minQuadY = d->quad[0][1], maxQuadY = d->quad[0][1];
+	double minQuadX = d->quad[0][0], maxQuadX = d->quad[0][0], minQuadY = d->quad[0][1], maxQuadY = d->quad[0][1];
 
 	for (int i = 1; i < 4; i++)
 	{
@@ -144,10 +144,10 @@ static void VS_CC reformInit(const VSMap *in, VSMap *out, void **instanceData, V
 
 	}
 
-	minQuadX = VSMAX(minQuadX, 0);
-	minQuadY = VSMAX(minQuadY, 0);
-	maxQuadY = VSMIN(maxQuadY, height - 1);
-	maxQuadX = VSMIN(maxQuadX, width - 1);
+	minQuadX = std::clamp<double>(std::ceil(minQuadX), 0, width);
+	minQuadY = std::clamp<double>(std::ceil(minQuadY), 0, height);
+	maxQuadY = std::clamp<double>(std::floor(maxQuadY), -1, height - 1);
+	maxQuadX = std::clamp<double>(std::floor(maxQuadX), -1, width - 1);
 
 	// the following max and min is to remove restrictions on coordinate parameters
 	if (!d->q2r)
@@ -224,9 +224,9 @@ static const VSFrame *VS_CC reformGetFrame(int n, int activationReason, void *in
 		
 		float sourcex, sourcey;
 
-		for (int h = d->hmin; h < d->hmax; h++)
+		for (int h = d->hmin; h <= d->hmax; h++)
 		{
-			for (int w = d->wmin; w < d->wmax; w++)
+			for (int w = d->wmin; w <= d->wmax; w++)
 			{
 				if (d->q2r)
 				{
@@ -263,7 +263,9 @@ static const VSFrame *VS_CC reformGetFrame(int n, int activationReason, void *in
 
 				// get integer and fraction values
 
-				int sx =  (int)sourcex;
+				if (!(sourcex >= 0 && sourcex < (double)width && sourcey >= 0 && sourcey < (double)height))
+					continue;
+				int sx = (int)sourcex;
 
 				int sy =  (int)sourcey;
 
@@ -369,7 +371,7 @@ static const VSFrame *VS_CC reformGetFrame(int n, int activationReason, void *in
 							int nearx = int(sourcex + 0.5f);
 							int neary = int(sourcey + 0.5f);
 
-							if (nearx >= 0 && nearx < pwd && neary >= 0 && neary < pht)
+							if (nearx >= 0 && nearx < width && neary >= 0 && neary < height)
 							{
 
 								if (fi->sampleType == stInteger)
@@ -435,7 +437,7 @@ static void VS_CC reformFree(void *instanceData, VSCore *core, const VSAPI *vsap
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC reformCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-    ReformData d;
+	ReformData d{};
     ReformData *data;
     int err;
 	int temp;
@@ -450,7 +452,8 @@ static void VS_CC reformCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 
     // 
     // vi->format can be 0 if the input clip can change format midstream.
-    if (!isConstantVideoFormat(d.vi[0]) || !isConstantVideoFormat(d.vi[1]) ||
+	if (!isConstantVideoFormat(d.vi[0]) || !isConstantVideoFormat(d.vi[1])
+		|| (d.vi[0]->format.sampleType == stFloat && d.vi[0]->format.bitsPerSample != 32) ||
 		!isSameVideoFormat(&(d.vi[0])->format, &(d.vi[1])->format) )
 	{
         vsapi->mapSetError(out, "reform: only constant format input supported. Both clips must have same format");
@@ -594,6 +597,15 @@ static void VS_CC reformCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 		}
 	}
 
+	for (int i = 0; i < 4; i++)
+		for (int axis = 0; axis < 2; axis++)
+			if (!std::isfinite(d.quad[i][axis]) || (i < 2 && !std::isfinite(d.rect[i][axis])))
+			{
+				vsapi->mapSetError(out, "Reform: coordinates must be finite");
+				vsapi->freeNode(d.node[0]);
+				vsapi->freeNode(d.node[1]);
+				return;
+			}
 	d.intq = int64ToIntS(vsapi->mapGetInt(in, "intq", 0, &err));
 	if(err)
 	{
@@ -623,14 +635,14 @@ static void VS_CC reformCreate(const VSMap *in, VSMap *out, void *userData, VSCo
 	else
 		d.q2r = temp != 0;
     
-    data = (ReformData *) malloc(sizeof(d));
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node[0], d.node[1]});
 
-    *data = d;
+    if (!data) return;
 
     // Creates a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's
     
-    { void *_vcm_inst = data; reformInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) return; }
+	{ void *_vcm_inst = data; reformInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) { reformFree(data, core, vsapi); return; } }
     { VSFilterDependency deps[] = { { data->node[0], rpGeneral }, { data->node[1], rpGeneral } }; vsapi->createVideoFilter(out, "reform", data->vi[0], reformGetFrame, reformFree, fmParallel, deps, 2, data, core); }
 }
 

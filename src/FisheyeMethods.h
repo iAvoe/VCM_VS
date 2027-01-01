@@ -48,7 +48,8 @@ int getOutputRadius(const int frad, const double focal,  const double rix)
 	
 	double alfa = atan(frad / focal);
 	double theta = asin(vcm_clamp_sin_tan(sin(alfa) * rix));
-	return  (int)(focal * tan(theta));
+	double radius = focal * tan(theta);
+	return std::isfinite(radius) && radius > 0 && radius <= INT_MAX / 2 ? (int)radius : 0;
 
 }
 double getFocalLength(const int frad, const int method, const double fov)

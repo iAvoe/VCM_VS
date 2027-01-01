@@ -111,6 +111,7 @@ static void VS_CC meanInit(const VSMap *in, VSMap* out, void** instanceData,
 			{
 				vsapi->freeFrame(src);
 				vsapi->freeFrame(dst);
+				vsapi->setFilterError("Mean: offset allocation failed", frameCtx);
 				return NULL;
 			}
 
@@ -171,7 +172,7 @@ static void VS_CC meanInit(const VSMap *in, VSMap* out, void** instanceData,
 								float mean, toler;
 
 								mean = getAverage((float*)srcp + w, offsets, noffs);
-								toler = (float)(mean * d->tol);
+								toler = std::fabs(mean) * d->tol;
 
 								if (abs(mean - *((float*)srcp + w)) < toler)
 									*((float*)dstp + w) = mean;
@@ -203,7 +204,7 @@ static void VS_CC meanFree(void* instanceData, VSCore* core, const VSAPI* vsapi)
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC meanCreate(const VSMap* in, VSMap* out, void* userData, VSCore* core, const VSAPI* vsapi) {
-	MeanData d;
+	MeanData d{};
 	MeanData* data;
 	int err;
 
@@ -245,7 +246,7 @@ static void VS_CC meanCreate(const VSMap* in, VSMap* out, void* userData, VSCore
 	}
 	else
 	{
-		if (d.tol < 0.01 || d.tol > 1.0)
+		if (!std::isfinite(d.tol) || d.tol < 0.01 || d.tol > 1.0)
 		{
 			vsapi->mapSetError(out, "Mean: tol must have a value between 0.01 and 1.0");
 			vsapi->freeNode(d.node);
@@ -256,8 +257,8 @@ static void VS_CC meanCreate(const VSMap* in, VSMap* out, void* userData, VSCore
 
 	// I usually keep the filter data struct on the stack and don't allocate it
 	// until all the input validation is done.
-	data = (MeanData*)malloc(sizeof(d));
-	*data = d;
+	data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+	if (!data) return;
 
 
 	// If your filter is really fast (such as a filter that only resorts frames) you should set the

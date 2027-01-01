@@ -38,6 +38,8 @@ float clamp_color(float val, float min, float max)
 template <typename finc>
 finc Clamp(float val, finc min, finc max)
 {
+	if constexpr (std::is_integral<finc>::value)
+		if (std::isnan(val)) return min;
 	return (finc)(val < min ? min : val > max ? max : val);
 }
 //-------------------------------------------------------
@@ -121,9 +123,9 @@ void BGRfromYUV(unsigned char* BGR, unsigned char* YUV)
 	double Y = YUV[0] - 16;
 	double U = YUV[1] - 128;
 	double V = YUV[2] - 128;
-	BGR[2] = (unsigned char)(1.164 * Y + 1.596 * V);
-	BGR[1] = (unsigned char)(1.164 * Y - 0.392 * U - 0.813 * V);
-	BGR[0] = (unsigned char)(1.164 * Y + 2.017 * U);
+	BGR[2] = (unsigned char)clampRGBcolor((int)(1.164 * Y + 1.596 * V));
+	BGR[1] = (unsigned char)clampRGBcolor((int)(1.164 * Y - 0.392 * U - 0.813 * V));
+	BGR[0] = (unsigned char)clampRGBcolor((int)(1.164 * Y + 2.017 * U));
 }
 //------------------------------------------------------------
 /*
@@ -168,10 +170,10 @@ YUV[2] = (unsigned char)clampYUVcolor((0.439 * BGR[2] - 0.368 * BGR[1] - 0.071 *
 	/*
 	 *   macros that take RGB and give individual components
 	 */
-#define RGB2R(RGB) RGB & 0xFF
-#define RGB2G(RGB) (RGB >> 8) & 0xFF
-#define RGB2B(RGB) (RGB >> 16) & 0xFF
-#define RGB2BGR(RGB) (RGB2B << 16) | (RGB2G << 8) | (RGB2R)
+#define RGB2R(RGB) ((RGB) & 0xFF)
+#define RGB2G(RGB) (((RGB) >> 8) & 0xFF)
+#define RGB2B(RGB) (((RGB) >> 16) & 0xFF)
+#define RGB2BGR(RGB) ((RGB2R(RGB) << 16) | (RGB2G(RGB) << 8) | RGB2B(RGB))
 
 	 //-------------------------------------------------------------
 void RGB8ToYUV(uint8_t r, uint8_t g, uint8_t b, uint8_t* y, uint8_t* u, uint8_t* v)
@@ -192,7 +194,7 @@ void YUV2BGR(uint8_t* yuv, uint8_t* bgr)
 	bgr[2] = YUV2R(yuv[0], yuv[1], yuv[2]);
 }
 
-void BGR8YUV(uint8_t* yuv, uint8_t* bgr)
+void BGR8YUV(uint8_t* yuv, const uint8_t* bgr)
 {
 	*yuv	=	 RGB2Y((int)(bgr[2]), (int)(bgr[1]), (int)(bgr[0]) );
 	*(yuv + 1) = RGB2U((int)(bgr[2]), (int)(bgr[1]), (int)(bgr[0]) );
@@ -223,9 +225,9 @@ void YUV8BGR(uint8_t* bgr, const uint8_t* yuv)
 	//bgr[2] = (unsigned char)(1.164 * y + 1.596 * v);
 	//bgr[1] = (unsigned char)(1.164 * y - 0.392 * u - 0.813 * v);
 	//bgr[0] = (unsigned char)(1.164 * y + 2.017 * u);*/
-	uint8_t y = yuv[0] - 16;
-	uint8_t u = yuv[1] - 128;
-	uint8_t v = yuv[2] - 128;
+	int y = yuv[0] - 16;
+	int u = yuv[1] - 128;
+	int v = yuv[2] - 128;
 	bgr[0] = YUV2BO(y, u, v);
 	bgr[1] = YUV2GO(y, u, v);
 	bgr[2] = YUV2RO(y, u, v);
@@ -236,9 +238,10 @@ void YUV16BGR(uint16_t* bgr, const uint16_t* yuv, int nbits)
 	float y = (float)(yuv[0] - (16 << (nbits - 8)) );
 	float u = (float)(yuv[1] - (128 << (nbits - 8)));
 	float v = (float)(yuv[2] - (128 << (nbits - 8)));
-	bgr[2] = (uint16_t)(1.164 * y + 1.596 * v);
-	bgr[1] = (uint16_t)(1.164 * y - 0.392 * u - 0.813 * v);
-	bgr[0] = (uint16_t)(1.164 * y + 2.017 * u);
+	uint16_t peak = (uint16_t)((1U << nbits) - 1);
+	bgr[2] = (uint16_t)std::clamp(1.164 * y + 1.596 * v, 0.0, (double)peak);
+	bgr[1] = (uint16_t)std::clamp(1.164 * y - 0.392 * u - 0.813 * v, 0.0, (double)peak);
+	bgr[0] = (uint16_t)std::clamp(1.164 * y + 2.017 * u, 0.0, (double)peak);
 }
 
 
@@ -269,9 +272,9 @@ void YUV_BGR8(uint8_t* bgr, uint16_t* yuv, int nbits)
 
 void YUV_BGR8(uint8_t* bgr, float* yuv, int nbits)
 {
-	uint8_t y = (uint8_t)(yuv[0] * 255);
-	uint8_t u = (uint8_t)(yuv[1] * 255 + 127);
-	uint8_t v = (uint8_t)(yuv[2] * 255 + 127);
+	uint8_t y = Clamp(yuv[0] * 255, (uint8_t)0, (uint8_t)255);
+	uint8_t u = Clamp(yuv[1] * 255 + 127, (uint8_t)0, (uint8_t)255);
+	uint8_t v = Clamp(yuv[2] * 255 + 127, (uint8_t)0, (uint8_t)255);
 
 	bgr[2] = (uint8_t)YUV2R(y, u, v);
 	bgr[1] = (uint8_t)YUV2G(y, u, v);

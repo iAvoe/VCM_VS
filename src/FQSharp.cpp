@@ -94,13 +94,12 @@ static void VS_CC f2qsharpInit(const VSMap *in, VSMap *out, void **instanceData,
 		d->frad = ((fwd > fht ? fht : fwd) * d->frad)/ 200;
 
 
-	int *factorsbuf = new int[64];	//maximum 64 factors, first is factor, second is dividend to be factored. At 
+	int factorsbuf[64];
 	// make even number
 	d->wbest = getBestDim( (((fwd + 3 ) >> 2 ) << 2) + ADDSAFE, factorsbuf);
 
 	d->hbest = getBestDim((((fht + 3) >> 2) << 2) + ADDSAFE, factorsbuf);
 
-	delete []factorsbuf;
 
 	d->frqwidth = d->wbest/2 + 1;
 
@@ -334,7 +333,7 @@ static void VS_CC f2qsharpFree(void *instanceData, VSCore *core, const VSAPI *vs
 
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f2qsharpCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi) {
-    F2QSharpData d;
+	F2QSharpData d{};
     F2QSharpData *data;
     int err;
 	int temp;
@@ -350,7 +349,7 @@ static void VS_CC f2qsharpCreate(const VSMap *in, VSMap *out, void *userData, VS
 
     // In this first version we only want to handle 8bit integer formats. Note that
     // vi->format can be 0 if the input clip can change format midstream.
-	if (!isConstantVideoFormat(d.vi) || (d.vi->format.colorFamily != cfRGB
+	if (!isConstantVideoFormat(d.vi) || (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32) || (d.vi->format.colorFamily != cfRGB
 		&& d.vi->format.colorFamily != cfYUV
 		&& d.vi->format.colorFamily != cfGray))
 	{
@@ -390,7 +389,7 @@ static void VS_CC f2qsharpCreate(const VSMap *in, VSMap *out, void *userData, VS
 	{
         d.wn = 0.05f;
 	}
-	else if (d.wn < 0.0001f || d.wn > 0.99f)
+	else if (!std::isfinite(d.wn) || d.wn < 0.0001f || d.wn > 0.99f)
 	{
 		vsapi->mapSetError(out, "F2QSharp: white noise wn value can only be between 0.0001 and 0.99  ");
 		vsapi->freeNode(d.node);
@@ -454,7 +453,7 @@ static void VS_CC f2qsharpCreate(const VSMap *in, VSMap *out, void *userData, VS
 	{
         d.scale = 0.45f;
 	}
-	else if (d.scale < 0.000001f || d.scale > 1000000.0f)
+	else if (!std::isfinite(d.scale) || d.scale < 0.000001f || d.scale > 1000000.0f)
 	{
 		vsapi->mapSetError(out, "F2QSharp: scale value must be between 0.000001 and 1000000");
 		vsapi->freeNode(d.node);
@@ -491,10 +490,6 @@ static void VS_CC f2qsharpCreate(const VSMap *in, VSMap *out, void *userData, VS
 					d.plane[i] = temp == 0 ? false : true;
 			}
 		}
-		// as rgb planes are in the order of bgr internally correct here
-		bool rgb = d.plane[0];
-		d.plane[0] = d.plane[2];
-		d.plane[2] = rgb;
 	}
 
 	else if (d.vi->format.colorFamily == cfYUV)
@@ -529,8 +524,8 @@ static void VS_CC f2qsharpCreate(const VSMap *in, VSMap *out, void *userData, VS
 
     // I usually keep the filter data struct on the stack and don't allocate it
     // until all the input validation is done.
-    data = (F2QSharpData*)malloc(sizeof(d));
-    *data = d;
+    data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
+    if (!data) return;
 
     // Creates a new filter and returns a reference to it. Always pass on the in and out
     // arguments or unexpected things may happen. The name should be something that's

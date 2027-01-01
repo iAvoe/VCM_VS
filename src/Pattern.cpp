@@ -212,19 +212,19 @@ static const VSFrame *VS_CC patternGetFrame(int n, int activationReason, void *i
 				col2[2] = d->color[2];
 			}
 
-			int rsq = d->rad * d->rad;
+			int64_t rsq = (int64_t)d->rad * d->rad;
 			int startH = d->y - d->rad < 0 ? 0 : d->y - d->rad;
-			int endH = d->y + d->rad > height ? height : d->y + d->rad;
+			int endH = (int)VSMIN((int64_t)height, (int64_t)d->y + d->rad);
 			int startW = d->x - d->rad < 0 ? 0 : d->x - d->rad;
-			int endW = d->x + d->rad > width ? width : d->x + d->rad;
+			int endW = (int)VSMIN((int64_t)width, (int64_t)d->x + d->rad);
 
 			for (int h = startH; h < endH; h++)
 			{
-				int hsq = (h - d->y) * (h - d->y);
+				int64_t hsq = (int64_t)(h - d->y) * (h - d->y);
 
 				for (int w = startW; w < endW; w++)
 				{
-					int wsq = (w - d->x) * (w - d->x);
+					int64_t wsq = (int64_t)(w - d->x) * (w - d->x);
 
 					if (hsq + wsq <= rsq)
 					{
@@ -276,7 +276,7 @@ static const VSFrame *VS_CC patternGetFrame(int n, int activationReason, void *i
 
 					else if (nbytes == 4)
 					{
-						if (p == 0)
+						if (p == 0 || fi->colorFamily == cfRGB)
 
 							*((float*)(dp[p]) + (d->y  * pitch[p])
 							+ d->x) = d->color[p] / 256.0f;
@@ -298,21 +298,24 @@ static const VSFrame *VS_CC patternGetFrame(int n, int activationReason, void *i
 			bool zcos = d->type == 3 ? true : false;
 			bool sine = d->type == 4 ? true : false;		
 
-			int wlsq = (d->wl * d->wl) / 4;	// wavelength / 2 squared
+			double wlsq = (double)((int64_t)d->wl * d->wl / 4);
 
 			float val;
 
 			for (int h = 0; h < height; h++)
 			{
-				int hsq = d->hor ? (d->y - h) * (d->y - h) : 0;	// 
+				double dy = (double)d->y - h;
+				double hsq = d->hor ? dy * dy : 0;
 
 				for (int w = 0; w < width; w++)
 				{
 
-					int wsq = d->vert ? (d->x - w) * (d->x - w) : 0;
+					double dx = (double)d->x - w;
+					double wsq = d->vert ? dx * dx : 0;
 
-					int dist = ((hsq == 0 ? abs(d->x - w) : wsq == 0 ? abs(d->y - h) : sqrt(float(wsq + hsq))) + stsq);
-					dist = zcos ? (wsq + hsq)/wlsq  + stsq : dist;
+					double distance = std::sqrt(wsq + hsq);
+					if (zcos) distance = (wsq + hsq) / wlsq;
+					int64_t dist = (int64_t)std::fmod(distance, (double)d->wl) + stsq;
 					if (d->slant)
 						dist += h;
 
@@ -339,9 +342,8 @@ static const VSFrame *VS_CC patternGetFrame(int n, int activationReason, void *i
 	
 				}	// for w
 
-				dp[0] += pitch[0] * nbytes;
-				dp[1] += pitch[1] * nbytes;
-				dp[2] += pitch[2] * nbytes;
+				for (int p = 0; p < nplanes; p++)
+					dp[p] += pitch[p] * nbytes;
 
 			}	// for h
 
@@ -367,7 +369,7 @@ static void VS_CC patternFree(void *instanceData, VSCore *core, const VSAPI *vsa
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC patternCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-	PatternData d;
+	PatternData d{};
 	//   PatternData *data;
 	int err;
 	int temp;
@@ -455,7 +457,7 @@ static void VS_CC patternCreate(const VSMap *in, VSMap *out, void *userData, VSC
 
 				d.color[i] = yuv[i];
 			else
-				d.color[i] = bgr[i];
+				d.color[i] = d.vi->format.colorFamily == cfRGB ? bgr[2 - i] : yuv[i];
 		}	
 
 
@@ -484,7 +486,7 @@ static void VS_CC patternCreate(const VSMap *in, VSMap *out, void *userData, VSC
 				d.spike = vsapi->mapGetFloat(in, "spike", 0, &err);
 				if (err)
 					d.spike = 0.1f;
-				else if (d.spike <= 0.01f || d.spike > 0.99f)
+				else if (!std::isfinite(d.spike) || d.spike <= 0.01f || d.spike > 0.99f)
 				{
 					vsapi->mapSetError(out, "Pattern: spike must be between 0.01 and 0.99 ");
 					vsapi->freeNode(d.node);
@@ -523,14 +525,13 @@ static void VS_CC patternCreate(const VSMap *in, VSMap *out, void *userData, VSC
 			vsapi->freeNode(d.node);
 			return;
 		}
-		else
-			d.wl = temp;
+		d.wl = temp;
 
 		d.overlay = vsapi->mapGetFloat(in, "overlay", 0, &err);
 
 		if (err)
 			d.overlay = 0.1f;
-		else if (d.overlay < 0.004 || d.overlay > 1.0)
+		else if (!std::isfinite(d.overlay) || d.overlay < 0.004 || d.overlay > 1.0)
 		{
 			vsapi->mapSetError(out, "Pattern: overlay should be between 0.004 and 1.0 ");
 			vsapi->freeNode(d.node);
@@ -546,9 +547,9 @@ static void VS_CC patternCreate(const VSMap *in, VSMap *out, void *userData, VSC
 		return;
 	}
 	
-	PatternData * data = (PatternData *)malloc(sizeof(d));
+	PatternData * data = vcm_alloc_filter_data(d, out, vsapi, {d.node});
 
-	*data = d;
+	if (!data) return;
 
 
 	/***************************************************************/

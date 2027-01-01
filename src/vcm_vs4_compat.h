@@ -16,6 +16,9 @@
 #include <string.h>
 #include <algorithm>
 #include <cmath>
+#include <climits>
+#include <limits>
+#include <initializer_list>
 #include <mutex>
 #include <type_traits>
 
@@ -56,6 +59,22 @@ static inline T *vs_aligned_malloc(size_t size, size_t alignment) {
 
 static inline void vs_aligned_free(void *ptr) {
     vsh::vsh_aligned_free(ptr);
+}
+
+// Constructors transfer their owned node references with the copied state.
+template <typename T>
+static T *vcm_alloc_filter_data(const T &state, VSMap *out, const VSAPI *vsapi,
+                               std::initializer_list<VSNode *> nodes) {
+    static_assert(std::is_trivially_copyable<T>::value, "Filter state must be trivially copyable");
+    T *data = static_cast<T *>(malloc(sizeof(T)));
+    if (!data) {
+        for (VSNode *node : nodes)
+            if (node) vsapi->freeNode(node);
+        vsapi->mapSetError(out, "VCM: instance allocation failed");
+        return nullptr;
+    }
+    *data = state;
+    return data;
 }
 
 static inline void vs_bitblt(void *dstp, ptrdiff_t dst_stride, const void *srcp,
