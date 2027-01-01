@@ -1,6 +1,6 @@
 # VCM (VapourSynth API v4)
 
-Port of V.C. Mohan's **VCM** VapourSynth filter collection from API V3 to V4.
+Port of V.C. Mohan's **VCM** VapourSynth filter collection from API V3 to V4, plus fixes, optimizations, pip wheels, etc.
 
 **Features**
 
@@ -13,14 +13,27 @@ Port of V.C. Mohan's **VCM** VapourSynth filter collection from API V3 to V4.
 
 ## Filters (32)
 
-- **Denoising / blur / modification (11)** — `Amp` `Fan` `Hist` `Median` `GBlur` `MBlur` `Neural` `Variance` `SaltPepper` `Veed` `Mean`
-- **Frequency domain (9, static FFTW3f)** — `F1Quiver` `F1QClean` `F1QLimit` `F2Quiver` `F2QLimit` `F2QBlur` `F2QSharp` `F2QCorr` `F2QBokeh`
-- **Geometric / movement (4)** — `Rotate` `DeBarrel` `Reform` `Fisheye`
-- **Miscellaneous / generators (8)** — `ColorBox` `Grid` `Pattern` `Jitter` `DeJitter` `Bokeh` `StepFilter` `Circles`
+- **Denoising / blur / modification**
+  - `Amp` `Fan` `Hist` `Median` `GBlur` `MBlur` `Neural` `Variance` `SaltPepper` `Veed` `Mean`
+- **Frequency domain (static FFTW3f)**
+  - `F1Quiver` `F1QClean` `F1QLimit` `F2Quiver` `F2QLimit` `F2QBlur` `F2QSharp` `F2QCorr` `F2QBokeh`
+- **Geometric / movement**
+  - `Rotate` `DeBarrel` `Reform` `Fisheye`
+- **Miscellaneous / generators**
+  - `ColorBox` `Grid` `Pattern` `Jitter` `DeJitter` `Bokeh` `StepFilter` `Circles`
+
+## Parameter Reference
+
+- [English](docs/Parameters.md)
+- [简体中文](docs/Parameters-ZH.md)
 
 ## Build from Source
 
-Requires a static single-precision FFTW3 (`libfftw3f.a` / `fftw3f.lib`). Build it from the bundled `fftw-3.3.11.tar.gz` if needed (same source CI uses). If it is not on the default search path, point `fftw_dir` at a prefix containing `include/fftw3.h` and `lib/`:
+Requires a static single-precision FFTW3 (`libfftw3f.a` / `fftw3f.lib`).
+
+> Build it from the bundled `fftw-3.3.11.tar.gz` if needed (same source CI uses).
+
+If it is not on the default search path, point `fftw_dir` at a prefix containing `include/fftw3.h` and `lib/`:
 
 ```bash
 pip install meson ninja
@@ -63,9 +76,11 @@ Single-precision FFTW3 is statically linked by default, so no FFTW library is ne
 | `fftw-3.3.11.tar.gz` | Bundled FFTW source archive used by CI (no network access needed) |
 | `vcm_old.dll` | Original VCM plugin binary for VapourSynth API v3; reference only, not part of the build |
 
-## Fix History
+## Code Fixes
 
-The port went through nine rounds of review and hardening. Full details (per-fix records, verification logs, bug status) in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+The port went through nine rounds of review and hardening.
+
+> Full details (per-fix records, verification logs, bug status) in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 - **Round 1 — Validation, safety & build**
   - Parameter validation: removed `!!` coercions that defeated range checks:
@@ -116,32 +131,72 @@ All findings from the Round 2–5 reviews (10 geometry findings + N1–N3) are f
 - All 61 project source files have individual review entries in [docs/CODE_REVIEW.md](docs/CODE_REVIEW.md).
 - `build.bat` builds the MSVC C++17 static-FFTW plugin and passes both native tests, 2/2.
 - The local `vcm.dll` imports only `KERNEL32.dll`.
-- Kernel comparisons check exact float bit patterns for scalar, automatic dispatch, AVX and AVX2 under MSVC and GCC/MinGW on Windows x86-64. They cover tails, alignment, guarded output, in-place complex multiplication and exceptional floats.
+- Kernel comparisons check exact float bit patterns for scalar, automatic dispatch, AVX and AVX2 under MSVC and GCC/MinGW on Windows x86-64
+  - They cover tails, alignment, guarded output, in-place complex multiplication and exceptional floats.
 - The complete `test/test_vcm.py` suite passes through the local plugin, covering all 32 registrations, spatial/generator regressions, geometry, histogram modes, Neural model handling and all nine FFT filters.
-- A temporary MSVC AddressSanitizer harness passed 155 constructor success/failure trials across all 32 filters and six additional configurations. It tracks instance/aligned/FFTW allocations, plans, fetched frames and node references with a mocked VSAPI.
-- GCC/MinGW syntax checks and both native test executables pass. The FFTW AVX2/FMA compiler-flag correction was checked by compiling DFT and RDFT codelets.
+- A temporary MSVC AddressSanitizer harness passed 155 constructor success/failure trials across all 32 filters and six additional configurations
+  - It tracks instance/aligned/FFTW allocations, plans, fetched frames and node references with a mocked VSAPI
+- GCC/MinGW syntax checks and both native test executables pass
+  - The FFTW AVX2/FMA compiler-flag correction was checked by compiling DFT and RDFT codelets.
 
 ### Round 8 Checks
 
 The quick-scan findings were checked against the source and the public API entry points.
 
-- **Fixed training-frame failure handling.** Both frame fetches are checked before pointer access. Scoped frame references release whichever fetch succeeded, including during allocation exceptions.
-- **Fixed training-window validation.** Existing source bounds checks have been extended to the trainer dimensions, positive training-case counts and bounded kernel dimensions. Width/height products now use 64-bit arithmetic where needed. Half-float and variable-format inputs are rejected before unsupported pointer access.
-- **Fixed weight ownership.** `neuralFree` releases the weight array. Initialization errors use the same cleanup path, with the instance zero-initialized before any allocation.
-- **Fixed save-failure cleanup.** The old code had already released `buf`, `offsets` and both training frames before opening the output file. The error path leaked `sumerr` and weights. Training scratch arrays now use scoped vectors and initialization errors release instance-owned weights and node references. Stream write/close errors are also reported.
-- **Fixed model parsing.** Every header and weight extraction is checked. String tokens use `std::string`, avoiding the unbounded extraction into `char[256]`. Kernel dimensions are bounded before multiplication, the declared color family and bit depth must match, and the literal `bias` token and finite numeric values are validated. Truncated files and invalid weights now report errors.
-- **Rotate required-angle check passed.** `angle:float` is required in `vcm.cpp`. VapourSynth rejects an omitted argument before calling `rotateCreate`, so its NULL error pointer does not bypass this validation. The existing comment describes a generic optional-property convention.
-- **Initialization ownership reviewed.** F1QClean, F2Quiver and FQSharp explicitly free their nodes and instance on reported init errors. Adding unconditional create-side cleanup would double-free them. Neural now uses create-side cleanup consistently. F1QClean/F1QLimit additionally had unchecked allocation/plan results, which are now checked with safe partial cleanup. Round 9 extended constructor failure injection across all filters.
-- **FQSharp allocation comment corrected.** The half-spectrum allocation contains `fqsize` bins. Removed the stale `+1` safeguard claim.
-- **Model format documented in code.** The writer emits the `bias` marker. The reader now verifies this marker explicitly.
-- **Additional subsampled-format crash fixed.** Neural allocated a one-row scratch video frame using the input format. YUV420 requires even frame heights and aborted during frame creation. Replaced this frame with bounded per-call stack arrays for at most 225 kernel samples and one bias node. Added RGB24, YUV420P10 and GRAYS training/output cases.
+- **Fixed training-frame failure handling**
+  - Both frame fetches are checked before pointer access
+  - Scoped frame references release whichever fetch succeeded, including during allocation exceptions
+- **Fixed training-window validation**
+  - Existing source bounds checks have been extended to the trainer dimensions, positive training-case counts and bounded kernel dimensions
+  - Width/height products now use 64-bit arithmetic where needed
+  - Half-float and variable-format inputs are rejected before unsupported pointer access
+- **Fixed weight ownership**
+  - `neuralFree` releases the weight array
+  - Initialization errors use the same cleanup path, with the instance zero-initialized before any allocation.
+- **Fixed save-failure cleanup**
+  - The old code had already released `buf`, `offsets` and both training frames before opening the output file
+  - The error path leaked `sumerr` and weights
+  - Training scratch arrays now use scoped vectors and initialization errors release instance-owned weights and node references
+  - Stream write/close errors are also reported.
+- **Fixed model parsing**
+  - Every header and weight extraction is checked
+  - String tokens use `std::string`, avoiding the unbounded extraction into `char[256]`
+  - Kernel dimensions are bounded before multiplication, the declared color family and bitdepth must match, and the literal `bias` token and finite numeric values are validated
+  - Truncated files and invalid weights now report errors.
+- **Rotate required-angle check passed**
+  - `angle:float` is required in `vcm.cpp`
+  - VapourSynth rejects an omitted argument before calling `rotateCreate`, so its NULL error pointer does not bypass this validation
+  - The existing comment describes a generic optional-property convention.
+- **Initialization ownership reviewed**
+  - F1QClean, F2Quiver and FQSharp explicitly free their nodes and instance on reported init errors
+  - Adding unconditional create-side cleanup would double-free them
+  - Neural now uses create-side cleanup consistently
+  - F1QClean/F1QLimit additionally had unchecked allocation/plan results, which are now checked with safe partial cleanup
+  - Round 9 extended constructor failure injection across all filters
+- **FQSharp allocation comment corrected**
+  - The half-spectrum allocation contains `fqsize` bins
+  - Removed the stale `+1` safeguard claim
+- **Model format documented in code**
+  - The writer emits the `bias` marker
+  - The reader now verifies this marker explicitly.
+- **Additional subsampled-format crash fixed**
+  - Neural allocated a one-row scratch video frame using the input format
+  - YUV420 requires even frame heights and aborted during frame creation
+  - Replaced this frame with bounded per-call stack arrays for at most 225 kernel samples and one bias node
+  - Added RGB24, YUV420P10 and GRAYS training/output cases
 
-MSVC build and link passed, and the Meson kernel test passed 1/1. The complete runtime suite passed with added Neural training, save/load, center-only model, failed-frame, failed-save, malformed/truncated model, oversized-kernel and smaller-trainer cases. F1QClean/F1QLimit normal creation and missing Rotate angle were also exercised. Round 9 added the constructor allocation-failure and resource-tracking checks listed above.
+MSVC build and link passed, and the Meson kernel test passed.
 
-## Known Issues
+> The complete runtime suite passed with added Neural training, save/load, center-only model, failed-frame, failed-save, malformed/truncated model, oversized-kernel and smaller-trainer cases.
+
+F1QClean/F1QLimit normal creation and missing Rotate angle were also exercised.
+
+Round 9 added the constructor allocation-failure and resource-tracking checks listed above.
+
+## Known “Issues”
 
 - **Compile warnings**
-  - Existing unused-variable and numeric-conversion warnings, including MSVC `C4244`, are present in plugin and legacy helper code.
+  - Existing unused-variable and numeric-conversion warnings, including MSVC `C4244`, are present in plugin and legacy helper code
 - **Intentionally preserved quirks**
   - F2Q filter formulas
   - GridHelper coefficients
@@ -151,11 +206,14 @@ MSVC build and link passed, and the Meson kernel test passed 1/1. The complete r
 
 ## Remaining Works
 
-- Linux/macOS/AArch64 execution and NEON bit-pattern verification.
-- Wheel installation and exhaustive allocation/exception injection across frame processing.
-- FFTW internal-source review and cross-backend FFT arithmetic verification. The current source review covers its build integration and VCM API use.
+- Linux/macOS/AArch64 execution and NEON bit-pattern verification
+- Wheel installation and exhaustive allocation/exception injection across frame processing
+- FFTW internal-source review and cross-backend FFT arithmetic verification
+  - The current source review covers its build integration and VCM API use
 
-Fan integer tolerances use `tol * (1 << nbits)` truncated to the sample type. FFT filter initializers and destructors serialize planner calls with `g_mutex` in both binding modes. Static FFTW adapters also hold their own planner mutex.
+Fan integer tolerances use `tol * (1 << nbits)` truncated to the sample type
+- FFT filter initializers and destructors serialize planner calls with `g_mutex` in both binding modes
+- Static FFTW adapters also hold their own planner mutex.
 
 ## License
 
