@@ -94,6 +94,11 @@ jobs:
             FFTW_BUILD=$(cygpath -u "${FFTW_BUILD}")
             FFTW_PREFIX=$(cygpath -u "${FFTW_PREFIX}")
           fi
+          # Expose the (POSIX-form on Windows) prefix to later steps.
+          # cibuildwheel mangles backslashes in CIBW_CONFIG_SETTINGS_WINDOWS
+          # ("D:\a\_temp" became "D:a_temp"), so the wheel step references
+          # this env var instead of ${{ runner.temp }}.
+          echo "FFTW_PREFIX_POSIX=${FFTW_PREFIX}" >> "$GITHUB_ENV"
           rm -rf "${FFTW_EXTRACT}" "${FFTW_BUILD}" "${FFTW_PREFIX}"
           mkdir -p "${FFTW_EXTRACT}"
           tar -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
@@ -187,7 +192,7 @@ jobs:
             cmake --install /tmp/fftw-build
           CIBW_CONFIG_SETTINGS_LINUX: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=/tmp/fftw3f
           CIBW_CONFIG_SETTINGS_MACOS: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=${{ runner.temp }}/fftw3f
-          CIBW_CONFIG_SETTINGS_WINDOWS: setup-args=--vsenv setup-args=-Db_vscrt=mt setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=${{ runner.temp }}/fftw3f
+          CIBW_CONFIG_SETTINGS_WINDOWS: setup-args=--vsenv setup-args=-Db_vscrt=mt setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=${{ env.FFTW_PREFIX_POSIX }}
           # Functional test against the autoloaded VapourSynth wheel.
           CIBW_TEST_COMMAND: python {project}/test/test_vcm.py
           CIBW_TEST_REQUIRES: numpy
