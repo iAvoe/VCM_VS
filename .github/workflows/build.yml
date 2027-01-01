@@ -121,8 +121,10 @@ jobs:
           # (unresolved __imp_clock). No-op on GCC/clang (Linux/macOS).
           # FFTW 3.3.11 sets COMPILE_FLAGS twice for AVX2 codelets.
           # Keep both required flags when GCC accepts -mfma.
+          EXTRA_CMAKE_ARGS=()
           if [ "$RUNNER_OS" = "Linux" ]; then
             sed -i 's/COMPILE_FLAGS "${FMA_FLAG}"/COMPILE_FLAGS "${AVX2_FLAG} ${FMA_FLAG}"/' "${FFTW_SRC}/CMakeLists.txt"
+            EXTRA_CMAKE_ARGS+=(-DCMAKE_C_FLAGS_RELEASE="-O2 -fno-schedule-insns -fno-schedule-insns2 -DNDEBUG")
           fi
           cmake -S "${FFTW_SRC}" -B "${FFTW_BUILD}" \
             -DCMAKE_BUILD_TYPE=Release \
@@ -135,6 +137,7 @@ jobs:
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_POLICY_DEFAULT_CMP0091=NEW \
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            "${EXTRA_CMAKE_ARGS[@]}" \
             ${{ matrix.fftw_simd }}
           cmake --build "${FFTW_BUILD}" --config Release --parallel
           cmake --install "${FFTW_BUILD}" --config Release
@@ -161,9 +164,8 @@ jobs:
           CIBW_BUILD: cp312-*
           CIBW_SKIP: "*-musllinux*"
           CIBW_ARCHS: ${{ matrix.archs }}
-          # manylinux_2_34 ships a newer GCC than 2_28; GCC 11 takes
-          # >10 minutes on FFTW's highly-unrolled AVX2 kernels (n1fv_15.c.o).
-          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_34
+          # Both manylinux_2_28 and manylinux_2_34 ship gcc-toolset-14.
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
           MACOSX_DEPLOYMENT_TARGET: "11.0"
           CIBW_REPAIR_WHEEL_COMMAND_MACOS: ""
@@ -190,13 +192,14 @@ jobs:
             sed -i 's/COMPILE_FLAGS "${FMA_FLAG}"/COMPILE_FLAGS "${AVX2_FLAG} ${FMA_FLAG}"/' "${FFTW_SRC}/CMakeLists.txt"
             cmake -S "${FFTW_SRC}" -B /tmp/fftw-build \
               -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_C_FLAGS_RELEASE="-O2 -fno-schedule-insns -fno-schedule-insns2 -DNDEBUG" \
               -DCMAKE_INSTALL_PREFIX=/tmp/fftw3f \
               -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
               -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
               -DENABLE_FLOAT=ON -DDISABLE_FORTRAN=ON \
               ${{ matrix.fftw_simd }} \
               -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-            cmake --build /tmp/fftw-build --parallel
+            cmake --build /tmp/fftw-build --parallel 2
             cmake --install /tmp/fftw-build
           CIBW_CONFIG_SETTINGS_LINUX: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=/tmp/fftw3f
           CIBW_CONFIG_SETTINGS_MACOS: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=${{ runner.temp }}/fftw3f
