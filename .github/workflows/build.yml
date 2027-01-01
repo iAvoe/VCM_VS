@@ -84,13 +84,17 @@ jobs:
           FFTW_EXTRACT="${RUNNER_TEMP}/fftw-src"
           FFTW_BUILD="${RUNNER_TEMP}/fftw-build"
           FFTW_PREFIX="${RUNNER_TEMP}/fftw3f"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # GNU tar treats "D:" in a Windows path as a remote host prefix,
+            # so tar -C fails on "D:\a\_temp\...". Use POSIX paths for
+            # tar/find/cmake/meson on Windows (Git Bash accepts them).
+            FFTW_EXTRACT=$(cygpath -u "${FFTW_EXTRACT}")
+            FFTW_BUILD=$(cygpath -u "${FFTW_BUILD}")
+            FFTW_PREFIX=$(cygpath -u "${FFTW_PREFIX}")
+          fi
           rm -rf "${FFTW_EXTRACT}" "${FFTW_BUILD}" "${FFTW_PREFIX}"
           mkdir -p "${FFTW_EXTRACT}"
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            tar --force-local -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
-          else
-            tar -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
-          fi
+          tar -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
           FFTW_SRC=$(find "${FFTW_EXTRACT}" -mindepth 1 -maxdepth 1 -type d | head -n 1)
           if [ -z "${FFTW_SRC}" ]; then
             echo "::error::Failed to locate extracted FFTW source directory in ${FFTW_EXTRACT}." >&2
