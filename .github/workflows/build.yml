@@ -124,7 +124,7 @@ jobs:
           EXTRA_CMAKE_ARGS=()
           if [ "$RUNNER_OS" = "Linux" ]; then
             sed -i 's/COMPILE_FLAGS "${FMA_FLAG}"/COMPILE_FLAGS "${AVX2_FLAG} ${FMA_FLAG}"/' "${FFTW_SRC}/CMakeLists.txt"
-            EXTRA_CMAKE_ARGS+=(-DCMAKE_C_FLAGS_RELEASE="-O2 -fno-schedule-insns -fno-schedule-insns2 -DNDEBUG")
+            EXTRA_CMAKE_ARGS+=(-DCMAKE_C_FLAGS_RELEASE="-O2 -fno-schedule-insns -fno-schedule-insns2 -fno-tree-vectorize -DNDEBUG")
           fi
           cmake -S "${FFTW_SRC}" -B "${FFTW_BUILD}" \
             -DCMAKE_BUILD_TYPE=Release \
