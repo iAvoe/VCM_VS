@@ -137,7 +137,7 @@ jobs:
           meson test -C build-test --print-errorlogs
 
       - name: Build wheel
-        uses: pypa/cibuildwheel@v4
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           # Pure VapourSynth C++ API v4 plugin: one interpreter is enough;
           # the wheel is re-tagged to py3-none below.
