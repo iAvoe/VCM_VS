@@ -157,9 +157,8 @@ typedef struct {
 
 			vsapi->freeFrame(src);
 
-			// The filter accepts clips with varying dimensions, so a frame can be
-			// narrower than jmax (validated against the width at creation time).
-			// Clamp the scan range to the actual width to keep getShift in bounds.
+			// The default jmax can exceed a narrow frame's width.
+			// Clamp the scan range to keep getShift in bounds.
 			int scanw = d->jmax < width ? d->jmax : width;
 
 			for (int h = 0; h < height; h++)
@@ -206,7 +205,7 @@ typedef struct {
 					{
 						if (nbytes == 1)
 						{
-							uint8_t col = (fi->colorFamily == cfRGB) ? 0 : p > 0 ? 127 : 0;
+							uint8_t col = (fi->colorFamily == cfRGB) ? 0 : p > 0 ? 128 : 0;
 
 							shiftRow(dp[p], shift, width);
 
@@ -215,7 +214,7 @@ typedef struct {
 
 						else if (nbytes == 2)
 						{
-							uint16_t col = (fi->colorFamily == cfRGB) ? 0 : p > 0 ? 127 << (nbits - 8) : 0;
+							uint16_t col = (fi->colorFamily == cfRGB) ? 0 : p > 0 ? 1 << (nbits - 1) : 0;
 							// if 16 bit samples						
 							shiftRow((uint16_t *)dp[p], shift, width);
 
@@ -309,7 +308,8 @@ typedef struct {
 			vsapi->freeNode(d.node);
 			return;
 		}
-		d.jmax = temp;
+		else
+			d.jmax = temp;
 
 		temp = int64ToIntS(vsapi->mapGetInt(in, "wsyn", 0, &err));
 

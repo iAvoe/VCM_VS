@@ -411,7 +411,8 @@ float* setInterpolationScheme(const int q, const int quantiles, int *dspan)
 		// bilinear
 		span = 2;
 		iCoeff = (float*)vs_aligned_malloc<float>(sizeof(float) * span * (quantiles + 1), 32);
-		LinearIntCoeff(iCoeff, quantiles);
+		if (iCoeff)
+			LinearIntCoeff(iCoeff, quantiles);
 		break;
 	}
 
@@ -420,7 +421,8 @@ float* setInterpolationScheme(const int q, const int quantiles, int *dspan)
 
 		span = 4; // cubic
 		iCoeff = (float*)vs_aligned_malloc<float>(sizeof(float) * span * (quantiles + 1), 32);
-		CubicIntCoeff(iCoeff, quantiles);
+		if (iCoeff)
+			CubicIntCoeff(iCoeff, quantiles);
 		break;
 	}
 	case 4:
@@ -428,7 +430,8 @@ float* setInterpolationScheme(const int q, const int quantiles, int *dspan)
 		span = 6; // lanczos is 6 x 6
 		iCoeff = (float*)vs_aligned_malloc<float>(sizeof(float) * span * (quantiles + 1), 32);
 		// create lanczos coefficients for every quantile
-		LanczosCoeff(iCoeff, span, quantiles);
+		if (iCoeff)
+			LanczosCoeff(iCoeff, span, quantiles);
 		break;
 	}
 	}

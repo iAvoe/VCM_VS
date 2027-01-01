@@ -102,7 +102,17 @@ static void VS_CC debarrelInit(const VSMap *in, VSMap *out, void **instanceData,
 	d->iCoeff = NULL;
 
 	if (!d->test)
-		d->iCoeff = setInterpolationScheme(d->q, d->quantile, &d->span);	
+	{
+		d->iCoeff = setInterpolationScheme(d->q, d->quantile, &d->span);
+		if (!d->iCoeff && d->q != 1)
+		{
+			vs_aligned_free(d->xyAndQ);
+			vsapi->mapSetError(out, "DeBarrel: interpolation buffer allocation failed");
+			vsapi->freeNode(d->node);
+			free(d);
+			return;
+		}
+	}
 	
 	
 	if (!d->pin)
@@ -274,7 +284,8 @@ static const VSFrame *VS_CC debarrelGetFrame(int n, int activationReason, void *
 
 		else	// not test. normal processing
 		{
-			dst = vsapi->newVideoFrame(fi, width, height, src, core);
+			// The symmetric loops leave the outermost row/column untouched.
+			dst = vsapi->copyFrame(src, core);
 
 			for (int plane = 0; plane < fi->numPlanes; plane++)
 			{
@@ -284,7 +295,7 @@ static const VSFrame *VS_CC debarrelGetFrame(int n, int activationReason, void *
 				int dpitch = vsapi->getStride(dst, plane) / nbytes;
 
 				int iCenter = (height / 2) * spitch + width / 2;	// offset from left top to center of frame
-				int oCenter = iCenter;
+				int oCenter = (height / 2) * dpitch + width / 2;
 				uint8_t min8 = 0, max8 = (uint8_t)255;
 				uint16_t min16 = (uint16_t)(fi->colorFamily == cfYUV ? 16 << (nbits - 8) : 0);
 				uint16_t max16 = (uint16_t)((fi->colorFamily == cfYUV ? 235 : 255) << (nbits - 8));

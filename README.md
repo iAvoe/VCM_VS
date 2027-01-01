@@ -112,7 +112,7 @@ Single-precision FFTW3 is statically linked into the plugin by default, so there
 
 ## Fixes Applied
 
-All changes are uncommitted. File names refer to `src/`. Grouped by category.
+File names refer to `src/`. The following sections record the fixes and their verification history.
 
 ### Round 1: Parameter validation & type safety
 
@@ -153,7 +153,7 @@ A second full-project pass (focused on computation & validation) found and fixed
 - **`modHistogram`: argument-name typo `"fm"` → `"mf"`.** The registered argument is `mf` (see `vcm.cpp`), but create read `"fm"`, so the lookup always failed and the user's frame number was silently ignored (always default 0). The range check against `numFrames` now actually applies.
 - **`Dejitter`: two out-of-bounds fixes.**
   - `shift += wsyn` was not re-clamped: on narrow frames (width < ~54) `shift + wsyn` could exceed the row width and `fillColor` would write *before* the row start (negative index). Now clamped to `width`.
-  - `getShift` scanned `jmax` samples, but the filter explicitly accepts clips with varying dimensions; a frame narrower than `jmax` would be read past the row end. Now scans `min(jmax, width)`.
+  - `getShift` now scans `min(jmax, width)`, bounding the default scan range on narrow frames. The constructor requires constant format and dimensions through `isConstantVideoFormat`.
 
 ### Round 3: geometry & API-v4 initialization bugs
 
@@ -182,12 +182,20 @@ A second full-project pass (focused on computation & validation) found and fixed
 - **`src/colorBox.cpp` & `src/modBokeh.cpp`:** replaced the 5 missed `(int)vsapi->mapGetInt(...)` truncating casts with `int64ToIntS(...)` (`luma`, `nbw`, `nbh`, `rgb[]`, `yuv[]`).
 - **`src/vcm_vs4_compat.h`:** serialized static FFTW3f `plan_dft_*` and `destroy_plan` calls with a `std::mutex` to prevent race conditions during concurrent filter creation/destruction.
 
+### Round 6 continued review
+
+- Fixed `DeJitter` overwriting the default `jmax=40` with the failed optional-property read's zero result. The supplied value is now assigned only when present. Default calls now perform the same detection as explicit `jmax=40` calls.
+- Corrected integer YUV chroma fill in `DeJitter` to the neutral midpoint, 128 for 8-bit and `1 << (bitsPerSample - 1)` for higher depths. The previous values tinted the exposed right edge.
+- Guarded coefficient initialization after allocation in `setInterpolationScheme` for bilinear, cubic and Lanczos modes. Allocation failure now returns NULL to the existing Fisheye callers safely. Added the corresponding DeBarrel error path with LUT, node and instance cleanup. Quality 1 retains its intentional NULL coefficient buffer.
+- Initialized DeBarrel normal-mode output with `copyFrame`. Its symmetric loops leave the first row/column untouched on even dimensions and both outer edges untouched on odd dimensions. These pixels now retain their input values. Also calculated the output center with the destination stride.
+- Added regression checks to `test/test_vcm.py` for Fisheye full/partial paths and qualities 1–4, test mode, Reform's omitted rectangle, DeBarrel identity over every pixel at 256 and 257 square, DeJitter defaults and neutral chroma at 8/10/16 bits, narrow-frame shift clamping, and F2QSharp RGB/YUV default plane selection on nonuniform input.
+
 ## Verification
 
 ### Round 1 — Automated
 
 - [X] Kernel test (`meson test`)
-  - Scalar vs AVX / AVX2 / NEON: **bit-exact**
+  - Scalar versus the SIMD implementations available on the test host passed bit-exact checks. Local Windows x86-64 results cover x86 SIMD. AArch64 NEON execution remains pending.
 
 ### Round 1 — End-to-end (MSVC plugin loaded into VapourSynth)
 
@@ -243,6 +251,13 @@ A second full-project pass (focused on computation & validation) found and fixed
 - The probes also exposed the 3 new bugs **N1–N3** under Bug Status.
 - Format-validation rejections seen while probing (`F2QBokeh`/`DeBarrel`/`Fisheye` requiring YUV444, `Fisheye` frad ≥ 64, etc.) are correct behavior, not bugs.
 
+### Round 6 verification
+
+- MSVC `build.bat` build and link passed. Meson kernel test passed, 1/1. Existing compiler conversion warnings remain.
+- Loaded `build-msvc/vcm.dll` explicitly with `core.std.LoadPlugin` and ran `test/test_vcm.py`. Registration, smoke tests and the added geometry, DeJitter and FFTW default-plane regressions passed.
+- Injected an allocator returning NULL into a standalone MSVC test of `setInterpolationScheme`. Qualities 1–4 returned NULL safely and preserved the expected span values.
+- The Round 5 N1–N3 paths now have passing runtime regression checks. Full-image DeBarrel identity checks cover the initialized borders as well as the processed interior.
+
 ## Speculative Problems
 
 Identified but NOT fixed — these need further review, are environment-specific, or are intentionally left as-is. (Living list; append as found.)
@@ -251,7 +266,7 @@ Identified but NOT fixed — these need further review, are environment-specific
 - **`libfftw3f-3.dll` (former repo root)**: deleted — the build statically links FFTW, so the DLL was unused. The dynamic-loading fallback (`-Dstatic_fftw=false`) still exists in `vcm_vs4_compat.h` for platforms without a static FFTW (see also the plan-mutex note under Unfinished Checks).
 - **Stale `build/` directory** (earlier MinGW / dynamic-FFTW build) is superseded by `build-msvc/`; can be removed.
 - **Compile warnings:** numerous unused-variable warnings (non-fatal) and a `C4244` float→int narrowing conversion in `F2QuiverSpectralDisplay.h` (intentional, display code). Not addressed.
-- **Test-coverage gap:** `test_vcm.py` exercises only non-FFTW filters; the FFTW filters are validated solely by the manual probe above. A committed FFTW-filter test could be added.
+- **Test coverage remains partial.** `test_vcm.py` now exercises F2QSharp RGB/YUV plane defaults in addition to the spatial and geometry checks. Other frequency-domain filters still rely on the earlier manual probes.
 - **Intentionally preserved quirks (likely by design, not bugs):** the F2QFilters frequency-domain formulas, GridHelper coefficients, the F2Quiver log LUT, colorBox float chroma `-128/255` mapping, and `moveDeBarrel` `dots=0`.
 
 ## Bug Status
@@ -275,7 +290,7 @@ All ten findings from the Round 2 geometry/motion review have been fixed (Round 
 
 ### Round 5: N1–N3 fixed
 
-Discovered while re-verifying Rounds 3/4 and running runtime probes (MSVC build, YUV444 clips). All three are now fixed in source (pending MSVC rebuild & runtime re-probe):
+Discovered while re-verifying Rounds 3/4 and running runtime probes. All three fixes are present in source and passed MSVC runtime regression checks in Round 6.
 
 - **N1 (high — Round 4 regression): `Fisheye` / `FisheyePart` normal mode is broken for the default `q=1`.** `setInterpolationScheme(q=1, …)` *by design* returns `NULL` (q=1 uses `bestOfNine`/near-point, no interpolation coefficients needed — `interpolationMethods.h` L402–407), but the unconditional `if (!d->iCoeff) → "interpolation buffer allocation failed"` check added in Round 4 (`Fisheye.cpp` L143–149, `FisheyePart.cpp` L85–91) rejects that legitimate NULL. `q` defaults to 1, so **every default-parameter Fisheye/FisheyePart call in normal (non-test) mode now fails**. Probe: q=1 FAIL, q=2/3/4 OK, test-mode OK. **Fixed (Round 5):** changed check to `if (!d->iCoeff && d->q != 1)` in both `src/Fisheye.cpp` and `src/FisheyePart.cpp`.
 - **N2 (medium): `Reform` rejects an omitted `rect` even though `rect:float[]:opt` is registered.** `mapNumElements` returns **-1** for a missing key (`VapourSynth4.h` L416: "returns -1 if a key doesn't exist"), but `moveReform.cpp` L495 tests `temp == 0` for the default-rect path → -1 falls into the `temp != 4` branch → error. Probe: no-rect FAIL, rect(4)+quad(8) OK. **Fixed (Round 5):** changed `if (temp == 0)` to `if (temp <= 0)` in `src/moveReform.cpp`. Full audit of all 19 `mapNumElements` sites: `modMedian` (`<= 0`), `modBokeh`/`F2QBokeh` (`< 1`) handle -1 correctly; `Grid` is err-guarded; required-arg sites (`fspec`/`filter`/`freqs`/`sh`/`sm`/`quad`) can never see -1; `modHistogram`'s `m < 4` check correctly errors when `table` is omitted for type 3/4.
@@ -287,8 +302,7 @@ Work started but not completed in the final round:
 
 - **Pixel-filter re-audit cancelled.** The review pass covering `modHistogram`, `modBokeh`, `Pattern`, `Grid`, `Jitter`, `Circles`, `colorBox`, `modNeural`, `modVeed`, `StepFilter`, `Mean` etc. was interrupted. These files received the Round 2 argument-parsing sweep, but their *computation* internals were not re-audited this round.
 - **FFT-domain and SIMD/dispatch systematic audits remain outstanding.** The dedicated review passes were cancelled before producing triaged findings; Round 4 nevertheless fixed two NEON kernel bugs and the static-FFTW plan-creation race, and this session re-verified both fixes in source — but a full SIMD-vs-scalar bit-exactness audit (beyond the kernel test) and a full FFT-domain audit are still not done. Note: the Round 4 plan mutex covers the **static** build only; the dynamic-loading fallback (`-Dstatic_fftw=false`) still creates/destroys plans without serialization.
-- **Runtime tests:** re-run in this session (smoke PASSED, kernel 1/1, FFTW + geometry probes OK — see Verification). N1–N3 have been fixed in source in Round 5 and pass GCC C++17 syntax checks; re-run `build.bat` and runtime probes on MSVC to verify.
-- **Dejitter 16-bit chroma fill (noted, unchanged):** `127 << (nbits - 8)` yields 508 for 10-bit and 32512 for 16-bit, vs. the true neutral chroma 512 / 32768. Original upstream behavior; left as-is.
+- **Runtime coverage and platforms.** Round 6 MSVC build, kernel checks and the expanded runtime suite passed. Linux/macOS and AArch64 execution, allocation-failure integration paths, and a comprehensive audit of every filter remain outstanding.
 - **`modFan` tolerance conversion (noted, unchanged):** `plus`/`minus` are computed as `tol * (1 << nbits)` and truncated to uint8/uint16 (e.g. `0.02 * 256 = 5.12 → 5`). Original behavior.
 
 ## License
