@@ -100,7 +100,7 @@ The port went through nine rounds of review and hardening.
   - `DeBarrel`: LUT row offsets corrected (odd-width heap OOB)
   - `Rotate` / `Reform`: validate background-clip dimensions
 - **Round 4 — NEON, float inputs & FFTW thread-safety**
-  - `vcm_neon.cpp`: broken float clamp (discarded return values) and 4-byte tail over-read
+  - `vcm_neon.cpp`: broken float clamp and 4-byte tail over-read
   - `WSSegment`: float inputs handled via sorted runs instead of integer grey levels
   - `FisheyeMethods` / `Fisheye` / `FisheyePart`:
     - `asin` domain guards, interpolation bounds, allocation NULL checks
@@ -113,16 +113,25 @@ The port went through nine rounds of review and hardening.
   - `DeBarrel`: output borders initialized via `copyFrame`
     - coefficient allocation-failure cleanup added
 - **Round 7 — Histogram processing**
-  - Bounded binary-search matching, full-range high-depth scaling, disjoint window tiles, reference-depth handling, half-float rejection
+  - Bounded:
+    - binary-search matching
+    - full-range high-depth scaling
+    - disjoint window tiles
+    - reference-depth handling
+    - half-float rejection
 - **Round 8 — Neural lifecycle and model loading**
-  - Training frame errors, trainer-window bounds, overflow-safe validation, weight ownership and file parsing
+  - Training frame errors
+  - trainer-window bounds
+  - overflow-safe validation
+  - weight ownership
+  - file parsing
   - F1QClean/F1QLimit buffer and FFT plan failure cleanup
 - **Round 9 — Complete project-source review**
   - All 61 source files, shared/legacy helpers, build definitions and tests reviewed
   - Spatial calculations, RGB selection, generator defaults, geometric mapping and FFT resource failures corrected
   - Fan `plus`/`minus` accept the documented floating-point tolerances
   - SIMD bit-pattern tests now exercise every supported host ISA and exceptional float values
-  - Linux CI retains both FFTW AVX2 and FMA compiler flags
+  - Linux CI retains both FFTW AVX2 & FMA compiler flags
 
 All findings from the Round 2–5 reviews (10 geometry findings + N1–N3) are fixed and covered by regression tests.
 
@@ -164,5 +173,5 @@ Fan integer tolerances use `tol * (1 << nbits)` truncated to the sample type
 ## License
 
 1. GPL-3.0-or-later (original VCM plugin by V.C. Mohan, 2015–2021).
-2. I do not consider myself the author of this project. The code for this project was primarily written using the AI model Qwen4-35b-a3b-GSQ-RCO-Q4_k_s (vibe coding).
+2. I do not consider myself the author of this project. The code for this project was primarily written using the AI model Qwen4-35b-a3b-GSQ-RCO-Q4_k_s (vibe coding, but more of the torture kind).
 3. I was mainly responsible for planning, documentation, research, and testing; I did not write any code.
