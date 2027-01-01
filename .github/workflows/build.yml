@@ -86,8 +86,10 @@ jobs:
           FFTW_PREFIX="${RUNNER_TEMP}/fftw3f"
           if [ "$RUNNER_OS" = "Windows" ]; then
             # GNU tar treats "D:" in a Windows path as a remote host prefix,
-            # so tar -C fails on "D:\a\_temp\...". Use POSIX paths for
-            # tar/find/cmake/meson on Windows (Git Bash accepts them).
+            # so both the archive argument and tar -C fail on
+            # "D:\a\...". Use POSIX paths for tar/find/cmake/meson on
+            # Windows (Git Bash accepts them).
+            FFTW_TARBALL=$(cygpath -u "${FFTW_TARBALL}")
             FFTW_EXTRACT=$(cygpath -u "${FFTW_EXTRACT}")
             FFTW_BUILD=$(cygpath -u "${FFTW_BUILD}")
             FFTW_PREFIX=$(cygpath -u "${FFTW_PREFIX}")
