@@ -1,0 +1,190 @@
+name: Build
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, os: windows-latest, archs: AMD64, platform: windows-x64, vstest: true, fftw_simd: '-DENABLE_SSE=ON -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON' }
+          # No VapourSynth wheel for Windows on ARM on PyPI: only the core test runs there.
+          - { name: Windows arm64, os: windows-11-arm, archs: ARM64, platform: windows-arm64, vstest: false, fftw_simd: '' }
+          - { name: Linux x86_64, os: ubuntu-latest, archs: x86_64, platform: linux-x86_64, vstest: true, fftw_simd: '-DENABLE_SSE=ON -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON' }
+          - { name: Linux aarch64, os: ubuntu-24.04-arm, archs: aarch64, platform: linux-aarch64, vstest: true, fftw_simd: '' }
+          - { name: macOS arm64, os: macos-latest, archs: arm64, platform: macos-arm64, vstest: true, fftw_simd: '' }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Build single-precision static FFTW3f from local fftw-*.tar.gz in repo root
+      # (no network access to fftw.org).
+      - name: Build static FFTW3f (host)
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tarballs=("${GITHUB_WORKSPACE}"/fftw-*.tar.gz)
+          if [ "${#tarballs[@]}" -eq 0 ]; then
+            echo "::error::No fftw-*.tar.gz found in repository root." >&2
+            exit 1
+          elif [ "${#tarballs[@]}" -gt 1 ]; then
+            echo "::error::Multiple fftw-*.tar.gz files found in repository root: ${tarballs[*]}" >&2
+            exit 1
+          fi
+          FFTW_TARBALL="${tarballs[0]}"
+          echo "Using FFTW source archive: ${FFTW_TARBALL}"
+
+          FFTW_EXTRACT="${RUNNER_TEMP}/fftw-src"
+          FFTW_BUILD="${RUNNER_TEMP}/fftw-build"
+          FFTW_PREFIX="${RUNNER_TEMP}/fftw3f"
+          rm -rf "${FFTW_EXTRACT}" "${FFTW_BUILD}" "${FFTW_PREFIX}"
+          mkdir -p "${FFTW_EXTRACT}"
+          tar -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
+          FFTW_SRC=$(find "${FFTW_EXTRACT}" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          if [ -z "${FFTW_SRC}" ]; then
+            echo "::error::Failed to locate extracted FFTW source directory in ${FFTW_EXTRACT}." >&2
+            exit 1
+          fi
+
+          # CMP0091=NEW is required so CMAKE_MSVC_RUNTIME_LIBRARY is honored:
+          # FFTW's cmake_minimum_required(VERSION 3.0) leaves CMP0091 OLD, which
+          # silently ignores the runtime variable and builds FFTW with /MD. That
+          # clashes with the /MT (b_vscrt=mt) VCM build and fails to link
+          # (unresolved __imp_clock). No-op on GCC/clang (Linux/macOS).
+          cmake -S "${FFTW_SRC}" -B "${FFTW_BUILD}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="${FFTW_PREFIX}" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTS=OFF \
+            -DENABLE_FLOAT=ON \
+            -DDISABLE_FORTRAN=ON \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            ${{ matrix.fftw_simd }}
+          cmake --build "${FFTW_BUILD}" --config Release --parallel
+          cmake --install "${FFTW_BUILD}" --config Release
+
+      # Core test: verify every SIMD level on the runner's CPU against scalar reference.
+      - name: Core test
+        shell: bash
+        run: |
+          FFTW_PREFIX="${RUNNER_TEMP}/fftw3f"
+          python -m pip install meson ninja
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            meson setup build-test --vsenv -Db_vscrt=mt -Dstatic_fftw=true -Dfftw_dir="${FFTW_PREFIX}"
+          else
+            meson setup build-test -Dstatic_fftw=true -Dfftw_dir="${FFTW_PREFIX}"
+          fi
+          meson compile -C build-test
+          meson test -C build-test --print-errorlogs
+
+      - name: Build wheel
+        uses: pypa/cibuildwheel@v2.23
+        env:
+          # Pure VapourSynth C++ API v4 plugin: one interpreter is enough;
+          # the wheel is re-tagged to py3-none below.
+          CIBW_BUILD: cp312-*
+          CIBW_SKIP: '*-musllinux*'
+          CIBW_ARCHS: ${{ matrix.archs }}
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
+          CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+          CIBW_REPAIR_WHEEL_COMMAND_MACOS: ''
+          # Static MSVC runtime (b_vscrt=mt) and static libfftw3f: nothing to bundle.
+          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: ''
+          # Build static FFTW3f inside manylinux container from local fftw-*.tar.gz
+          # so glibc matches wheel ABI without accessing fftw.org.
+          CIBW_BEFORE_BUILD_LINUX: |
+            set -euo pipefail
+            shopt -s nullglob
+            tarballs=("{project}"/fftw-*.tar.gz)
+            if [ "${#tarballs[@]}" -ne 1 ]; then
+              echo "Expected exactly one fftw-*.tar.gz in {project}, found: ${#tarballs[@]}" >&2
+              exit 1
+            fi
+            rm -rf /tmp/fftw-src /tmp/fftw-build /tmp/fftw3f
+            mkdir -p /tmp/fftw-src
+            tar -xzf "${tarballs[0]}" -C /tmp/fftw-src
+            FFTW_SRC=$(find /tmp/fftw-src -mindepth 1 -maxdepth 1 -type d | head -n 1)
+            cmake -S "${FFTW_SRC}" -B /tmp/fftw-build \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX=/tmp/fftw3f \
+              -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
+              -DENABLE_FLOAT=ON -DDISABLE_FORTRAN=ON \
+              -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+              ${{ matrix.fftw_simd }}
+            cmake --build /tmp/fftw-build --parallel
+            cmake --install /tmp/fftw-build
+          CIBW_CONFIG_SETTINGS_LINUX: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=/tmp/fftw3f
+          CIBW_CONFIG_SETTINGS_MACOS: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=${{ runner.temp }}/fftw3f
+          CIBW_CONFIG_SETTINGS_WINDOWS: setup-args=--vsenv setup-args=-Db_vscrt=mt setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=${{ runner.temp }}/fftw3f
+          # Functional test against the autoloaded VapourSynth wheel.
+          CIBW_TEST_COMMAND: python {project}/test/test_vcm.py
+          CIBW_TEST_REQUIRES: numpy
+          CIBW_TEST_SKIP: ${{ matrix.vstest == false && '*' || '' }}
+
+      - name: Re-tag wheel as Python-independent
+        shell: bash
+        run: |
+          python -m pip install wheel
+          python -m wheel tags --python-tag py3 --abi-tag none --remove wheelhouse/*.whl
+          ls wheelhouse
+
+      # Package standalone plugin binary for manual VapourSynth installs.
+      - name: Package plugin binary
+        shell: bash
+        run: |
+          version=$(sed -n "s/^  version : '\(.*\)'$/\1/p" meson.build)
+          mkdir -p plugin
+          python - <<'EOF'
+          import glob, os, zipfile
+          wheel = glob.glob("wheelhouse/*.whl")[0]
+          with zipfile.ZipFile(wheel) as z:
+              for name in z.namelist():
+                  if "/plugins/" in name and name.rsplit(".", 1)[-1] in ("dll", "so", "dylib"):
+                      with open(os.path.join("plugin", os.path.basename(name)), "wb") as f:
+                          f.write(z.read(name))
+          EOF
+          cp README.md plugin/
+          ls plugin
+          (cd plugin && python -m zipfile -c "../VCM-${version}-${{ matrix.platform }}.zip" *)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.platform }}
+          path: |
+            wheelhouse/*.whl
+            VCM-*.zip
+
+  release:
+    name: GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: build-*
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/**/*.whl
+            dist/**/*.zip
+          generate_release_notes: true

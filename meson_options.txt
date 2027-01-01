@@ -1,0 +1,6 @@
+option('python_package', type : 'boolean', value : false,
+  description : 'Install plugin into site-packages/vapoursynth/plugins for wheel packaging')
+option('static_fftw', type : 'boolean', value : true,
+  description : 'Statically link libfftw3f into the plugin (recommended, matches AmusementClub/vcm)')
+option('fftw_dir', type : 'string', value : '',
+  description : 'Optional prefix directory containing include/fftw3.h and lib/libfftw3f.a (or fftw3f.lib)')

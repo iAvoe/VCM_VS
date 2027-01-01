@@ -1,0 +1,14 @@
+# Build output
+build*/
+dist/
+wheelhouse/
+plugin/
+*.whl
+*.obj
+*.exp
+*.pdb
+__pycache__/
+.vs/
+
+VCM_VS-master
+ColorBalance_VS_AVS_Plus
