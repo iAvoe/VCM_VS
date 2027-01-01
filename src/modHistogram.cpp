@@ -94,6 +94,14 @@ static void VS_CC histogramadjustInit(const VSMap *in, VSMap *out, void **instan
 		const uint8_t *mfp = vsapi->getReadPtr(matchf, 0);
         int m_stride = vsapi->getStride(matchf, 0);
 		int pitch = m_stride / matchfi->bytesPerSample;
+		int matchBins = matchfi->bitsPerSample <= 12 ? 1 << matchfi->bitsPerSample : 4096;
+		float *referenceHist = vs_aligned_malloc<float>(sizeof(float) * matchBins, 32);
+		if (!referenceHist)
+		{
+			vsapi->freeFrame(matchf);
+			vsapi->mapSetError(out, "Hist: matching histogram allocation failed");
+			return;
+		}
             
 		if (matchfi->sampleType == stInteger)
 		{
@@ -102,14 +110,14 @@ static void VS_CC histogramadjustInit(const VSMap *in, VSMap *out, void **instan
 			if ( mb == 8)
 			{
 					// get its histogram
-				getHistFromWindow8(mfp, pitch, mb,  mwd, mht, d->matchbuf);
+				getHistFromWindow8(mfp, pitch, mb,  mwd, mht, referenceHist);
 			}
 
 			else 
 			{
 				const uint16_t * mp = (const uint16_t *) mfp;				
 
-				getHistFromWindow16( mp, pitch , mb, mwd, mht, d->matchbuf);
+				getHistFromWindow16( mp, pitch , mb, mwd, mht, referenceHist);
 			}			
 			
 		}
@@ -118,10 +126,20 @@ static void VS_CC histogramadjustInit(const VSMap *in, VSMap *out, void **instan
 		{
 			const float * mp = (const float *) mfp;
 			
-			getHistFromWindowf( mp, pitch , 12, mwd, mht, d->matchbuf);			
+			getHistFromWindowf( mp, pitch , 12, mwd, mht, referenceHist);
 		}
 
-		sigmaHist(d->matchbuf, d->matchbuf,maxvalue);
+		sigmaHist(referenceHist, referenceHist, matchBins);
+		// Sample the reference CDF at the source histogram's normalized levels.
+		for (int bin = 0; bin < maxvalue; bin++)
+		{
+			float position = bin * (float)(matchBins - 1) / (maxvalue - 1);
+			int lower = (int)position;
+			int upper = VSMIN(lower + 1, matchBins - 1);
+			d->matchbuf[bin] = referenceHist[lower]
+				+ (referenceHist[upper] - referenceHist[lower]) * (position - lower);
+		}
+		vs_aligned_free(referenceHist);
 
 		vsapi->freeFrame( matchf);			
 	}
@@ -139,7 +157,7 @@ static void VS_CC histogramadjustInit(const VSMap *in, VSMap *out, void **instan
 
 		if (count != maxvalue)
 		{
-			vsapi->mapSetError(out, "in correct count ");
+			vsapi->mapSetError(out, "Hist: cumulative table must have positive population");
 			return;
 		}
 		
@@ -204,6 +222,7 @@ static const VSFrame *VS_CC histogramadjustGetFrame
 		{
 			vsapi->freeFrame(src);
 			vsapi->freeFrame(dst);
+			vsapi->setFilterError("Hist: memory allocation failed", frameCtx);
 			return NULL;
 		}
 
@@ -308,91 +327,20 @@ static const VSFrame *VS_CC histogramadjustGetFrame
 				int nb = fi->bitsPerSample;
 					// window dimensions
 				int wside =  nb > 10? 128 : 64;	// 128 x 128 or  64 x 64 ensure sufficient statistics
-				int innerw = wside / 4;	// 32x32 or 16x16
-				int iwinstart = (wside - innerw) /2 ;	// 48 or  24
-				int iwinend = wside - innerw / 2; // 112 or 56		
-				
-				int woverlap = innerw; // window overlap dimensions
-
-				int offset, wstart, wd, ht;
-
-				for( int w = 0; w < bwd - wside; w += woverlap)
+				int innerw = wside / 4;
+				int margin = (wside - innerw) / 2;
+				// Partition the output into disjoint tiles. Clamp each tile's
+				// surrounding histogram window to the input frame.
+				for (int w = 0; w < bwd; w += innerw)
 				{
-					for ( int h = 0; h < bht - wside; h += woverlap)
-					{			
-				
-						if ( h == 0)
-						{	// top row processing 
-							if ( w <= bwd - wside * 2)
-							{
-								// left top corner or less than right top corner
-								wstart = w == 0? 0 : w + iwinstart;
-								wd = w == 0 ? iwinend : innerw;
-								ht = iwinend;
-								offset = wstart;
-							
-							}
-
-							else if( w > bwd - wside * 2 )
-							{
-								// top right corner
-								wstart = w + iwinstart;
-								wd = bwd - w - iwinstart;
-								ht = iwinend;
-								offset = wstart;
-						
-							}
-						}	// h == 0?
-
-						else if ( h > bht - 2 * wside)
-						{// bottom row processing
-							if ( w <= bwd - wside * 2)
-							{
-								// left bottom corner  up to right bottom corner
-								wstart = w == 0? 0 : w + iwinstart;
-								wd = w == 0 ? iwinend : innerw;
-								ht = bht - h - iwinstart;
-								offset = ( h + iwinstart ) * pitch + wstart;
-							
-							}
-
-							else if ( w > bwd - 2 * wside)
-							{
-								// right bottom corner
-								wstart =  w + iwinstart;
-								wd =  bwd - w - iwinstart;
-								ht =  bht - h - iwinstart;
-								offset = ( h + iwinstart ) * pitch + wstart;
-
-							
-							}
-						}
-						//  process left margin excluding corners
-						else if ( w == 0)
-						{
-							wstart = 0;
-							wd = iwinend;
-							ht = innerw;
-							offset = (h + iwinstart ) * pitch;
-						
-						
-						}
-							// right margin
-						else if ( w > bwd - 2 * wside)
-						{
-							wstart = w + iwinstart;
-							wd = bwd - w - iwinstart;
-							ht = innerw;
-							offset = ( h + iwinstart ) * pitch + wstart;
-						}
-
-						else		//well inside frame
-						{
-							wstart = w + iwinstart;
-							wd = innerw;
-							ht = innerw;
-							offset = ( h + iwinstart ) * pitch + wstart;
-						}
+					for (int h = 0; h < bht; h += innerw)
+					{
+						int wd = VSMIN(innerw, bwd - w);
+						int ht = VSMIN(innerw, bht - h);
+						int offset = h * pitch + w;
+						int windowX = VSMAX(0, VSMIN(w - margin, bwd - wside));
+						int windowY = VSMAX(0, VSMIN(h - margin, bht - wside));
+						int windowOffset = windowY * pitch + windowX;
 
 						if (fi->sampleType == stInteger)
 						{
@@ -403,11 +351,14 @@ static const VSFrame *VS_CC histogramadjustGetFrame
 								const uint8_t *sp = (const uint8_t *) srcp; 
 								uint8_t *dp = (uint8_t *) dstp;
 
-								getHistFromWindow8( sp + h * pitch + w , pitch, nb, wside, wside, histbuf);
+								getHistFromWindow8(sp + windowOffset, pitch, nb, wside, wside, histbuf);
 
 								sigmaHist( histbuf, histbuf, 1 << nb );
 
-								fillAdjustedValues8(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf,  d->limit );			
+								if (d->type == 1)
+									fillAdjustedValues8(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf, d->limit);
+								else
+									fillMatchedValues8(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf, d->matchbuf, d->limit);
 
 							}
 
@@ -417,11 +368,14 @@ static const VSFrame *VS_CC histogramadjustGetFrame
 								const uint16_t * sp = (const uint16_t *) srcp;
 								uint16_t * dp = (uint16_t *) dstp;
 								int nmax = nb <= 12 ? 1 << nb : 4096;
-								getHistFromWindow16( sp + h * pitch + w , pitch, nb, wside, wside, histbuf);
+								getHistFromWindow16(sp + windowOffset, pitch, nb, wside, wside, histbuf);
 
 								sigmaHist( histbuf, histbuf, nmax );
 							
-								fillAdjustedValues16(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf,  d->limit );
+								if (d->type == 1)
+									fillAdjustedValues16(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf, d->limit);
+								else
+									fillMatchedValues16(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf, d->matchbuf, d->limit);
 
 							}
 						}
@@ -433,11 +387,14 @@ static const VSFrame *VS_CC histogramadjustGetFrame
 							float * dp = (float *) dstp;
 							int nb = 12;
 
-							getHistFromWindowf( sp + h * pitch + w , pitch, nb, wside, wside, histbuf);
+							getHistFromWindowf(sp + windowOffset, pitch, nb, wside, wside, histbuf);
 
 							sigmaHist( histbuf, histbuf, 1 << nb );
 
-							fillAdjustedValuesf(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf,  d->limit );
+							if (d->type == 1)
+								fillAdjustedValuesf(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf, d->limit);
+							else
+								fillMatchedValuesf(sp + offset, dp + offset, pitch, wd, ht, nb, histbuf, d->matchbuf, d->limit);
 						}
 
 					}	//for  int h
@@ -494,6 +451,12 @@ static void VS_CC histogramadjustCreate(const VSMap *in,
 		vsapi->freeNode(d.node[0]);
 		return;
     }
+	if (d.vi[0]->format.sampleType == stFloat && d.vi[0]->format.bitsPerSample != 32)
+	{
+		vsapi->mapSetError(out, "Hist: floating-point input must use 32-bit samples");
+		vsapi->freeNode(d.node[0]);
+		return;
+	}
 
     // If a property read fails for some reason (index out of bounds/wrong type)
     // then err will have flags set to indicate why and 0 will be returned-> This
@@ -529,6 +492,7 @@ static void VS_CC histogramadjustCreate(const VSMap *in,
 		for(int i = 0; i < m; i ++)
 			d.table[i] = int64ToIntS(vsapi->mapGetInt(in, "table", i, 0));
 
+		int population = 0;
 		for( int i = 0, j = -1, k = 0; i < m; i += 2)
 		{
 			// check pairs of values
@@ -556,6 +520,13 @@ static void VS_CC histogramadjustCreate(const VSMap *in,
 
 			j = d.table[i];
 			k = d.table[i + 1];
+			population += d.table[i + 1];
+		}
+		if (d.type == 3 && population == 0)
+		{
+			vsapi->mapSetError(out, "Hist: population table must contain a positive population");
+			vsapi->freeNode(d.node[0]);
+			return;
 		}
 
 		d.nentries = m;
@@ -586,6 +557,13 @@ static void VS_CC histogramadjustCreate(const VSMap *in,
 		if(d.vi[1]->format.colorFamily != cfYUV)
 		{
 			vsapi->mapSetError(out,"hist accepts for matching clipm YUV  formats only. ");			
+			vsapi->freeNode(d.node[0]);
+			vsapi->freeNode(d.node[1]);
+			return;
+		}
+		if (d.vi[1]->format.sampleType == stFloat && d.vi[1]->format.bitsPerSample != 32)
+		{
+			vsapi->mapSetError(out, "Hist: floating-point matching clip must use 32-bit samples");
 			vsapi->freeNode(d.node[0]);
 			vsapi->freeNode(d.node[1]);
 			return;

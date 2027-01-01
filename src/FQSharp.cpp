@@ -124,7 +124,8 @@ VCM_LOAD_FFTW_FUNCS(d, ok);
 		std::lock_guard<std::mutex> guard(g_mutex);
 		d->inBuf = (float*)d->fftwf_malloc(sizeof(float) * d->fsize);
 
-		d->outBuf = (fftwf_complex*)d->fftwf_malloc(sizeof(fftwf_complex) * d->fqsize);// +1 is only a safeguard not really reqd
+		// fqsize includes every complex bin in the real transform's half-spectrum.
+		d->outBuf = (fftwf_complex*)d->fftwf_malloc(sizeof(fftwf_complex) * d->fqsize);
 
 					// creates forward and inverse fft plans
 		d->FreqFilter = (float*)d->fftwf_malloc(sizeof(float) * d->fqsize);

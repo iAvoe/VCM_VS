@@ -42,97 +42,26 @@ finc clamper( float val, finc min, finc max);
 //------------------------------------------------------------------------------
 int  getHistCummTable(int* tbl, int npoints, int nv, float * buf)
 {
-	// costructs histogram from table entries// pairs of %age level and  % agecummulative population 
-	// level was restricted to 4096 maximum at input
-	float cmult = 0.01f;	//value corresponding to a population of 1 
-	float index = nv / 100.0f;
-
-	int level = tbl[0] * index;
-	int cpop = tbl[1] * cmult;
-
-	int count = 0;
-
-	if (level > 0)
+	int right = 0;
+	for (int bin = 0; bin < nv; bin++)
 	{
-		int level = tbl[0] * index;
-		int cpop = tbl[1] * cmult;
-		// progressive sum of numbers is n * (n + 1) / 2
-		float inc = 2.0 * cpop / (level + level * level);
+		float level = bin * 100.0f / (nv - 1);
+		while (right < npoints && tbl[right] < level)
+			right += 2;
 
-		for (int j = 0; j < level; j++)
-		{
-			//
-			buf[j] = j * inc;
-			count++;
-		}
+		float level0 = right == 0 ? 0.0f : (float)tbl[right - 2];
+		float cpop0 = right == 0 ? 0.0f : tbl[right - 1] * 0.01f;
+		float level1 = right == npoints ? 100.0f : (float)tbl[right];
+		float cpop1 = right == npoints ? 1.0f : tbl[right + 1] * 0.01f;
+		buf[bin] = level0 == level1 ? cpop1
+			: cpop0 + (level - level0) * (cpop1 - cpop0) / (level1 - level0);
 	}
-
-	else
-	{
-		buf[0] = level;
-
-		count++;
-	}
-
-	for (int i = 2; i < npoints; i += 2)
-	{
-		// linearly interpolate %age population values for all inbetween luma levels = tbl[i - 2] * index;
-		int level0 = tbl[i - 2] * index;
-		int level1 = tbl[i] * index;
-		float cpop0 = tbl[i - 1] * cmult;
-		float cpop1 = tbl[1 + 1] * cmult;
-
-		for (int j = level0; j < level1; j++)
-		{
-			// y = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1)
-			buf[j] = cpop0 + (j - level0) * (cpop1 - cpop0) / (level1 - level0);
-			count++;
-
-		}
-
-	}
-
-	if (tbl[npoints - 2] < 100 * index)
-	{
-		if (tbl[npoints - 1] < 100 * cmult)
-		{
-			int level0 = tbl[npoints - 2] * index;
-			int level1 = nv;
-			float cpop0 = tbl[npoints - 1] * cmult;
-			float cpop1 = 100 * cmult;
-
-			for (int j = level0; j < level1; j++)
-			{
-				// y = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1)
-				buf[j] = cpop0 + (j - level0) * (cpop1 - cpop0) / (level1 - level0);
-
-				count++;
-
-			}
-		}
-
-		else
-		{
-			// last point has full cummulative value;
-			int level0 = tbl[npoints - 2] * index;
-			int level1 = 100 * index;
-			float cpop0 = tbl[npoints - 1] * cmult;
-
-
-			for (int j = level0; j < nv; j++)
-			{
-
-				buf[j] = cpop0;
-				count++;
-
-			}
-		}
-
-	}
-
-	return count;
-
-
+	float total = buf[nv - 1];
+	if (total <= 0.0f)
+		return 0;
+	for (int bin = 0; bin < nv; bin++)
+		buf[bin] /= total;
+	return nv;
 }
 
 //..............................................................................
@@ -212,6 +141,15 @@ void getHistFromWindow16 ( const uint16_t * fp, int fpitch,
 
 }
 //..............................................................................
+static inline int histogramFloatIndex(float value, int lastBin)
+{
+	if (!(value > 0.0f))
+		return 0;
+	if (value >= 1.0f)
+		return lastBin;
+	return (int)(value * lastBin);
+}
+
 void getHistFromWindowf ( const float * fp, int fpitch, 
 				int nb, int wd, int ht, float * buf)
 {
@@ -232,7 +170,7 @@ void getHistFromWindowf ( const float * fp, int fpitch,
 		{
 		//	index = fp[ w] * max;	// as Y values are 0 to 1.0, we should get 0 to 4096
 		
-			buf[(int)(fp[ w] * max) ] += norminc; 
+			buf[histogramFloatIndex(fp[w], max)] += norminc;
 		}
 
 		fp += fpitch;
@@ -244,61 +182,25 @@ void getHistFromWindowf ( const float * fp, int fpitch,
 			// fill in front end
 void getHistFromTable (const int* tbl,const int npoints,const int nv, float * buf)
 {
-		// costructs histogram from table entries// pairs of index and population values percentages
-		// make index 4096
-	float norminc = 0.1f / nv ;	//value corresponding to a population of 1 
-	float index = nv/100.0f;
-	
-	for ( int i	= 0; i < npoints; i += 2)
+	int right = 2;
+	float sum = 0.0f;
+	for (int bin = 0; bin < nv; bin++)
 	{
-		if(i == 0)
-		{
-			// fill in the front part of buffer by extending first table value
-			if( tbl[0] > 0)
-			{
-
-				for( int j = 0; j < (tbl[0] * index); j++)
-				{
-
-					buf[j]= tbl[1] * norminc;
-				}
-			}
-		}
-		else	// linearly interpolate population values for all inbetween luma values
-		{
-			for( int j = (tbl[i-2] * index); j < (tbl[i] * index); j ++)
-			{
-				// y = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1)
-				buf[j] = norminc * (tbl[i-1] + ((tbl[i+1] - tbl[i-1]) * (j - tbl[i-2]))/(tbl[i] - tbl[i-2]) ) ;
-			}
-		}
+		float level = bin * 100.0f / (nv - 1);
+		while (right < npoints && tbl[right] < level)
+			right += 2;
+		if (level <= tbl[0])
+			buf[bin] = (float)tbl[1];
+		else if (right == npoints)
+			buf[bin] = (float)tbl[npoints - 1];
+		else
+			buf[bin] = tbl[right - 1] + (level - tbl[right - 2])
+				* (tbl[right + 1] - tbl[right - 1]) / (tbl[right] - tbl[right - 2]);
+		sum += buf[bin];
 	}
-
-
-	if(tbl[npoints-2] < 100)
-	{
-			// fill last part of buffer by extending last value
-		for(int j = (tbl[npoints - 2]* index); j < nv; j++)
-		{
-
-			buf[j] = tbl[npoints - 1] * norminc;
-
-			
-		}
-	}
-	//normalize
-	float sum = 0.0;
-
-	for ( int i = 0; i< nv; i ++)
-
-		sum += buf[i];
-
-	for ( int i = 0; i < nv; i ++)
-
-		buf[i] /= sum;
-
-
-	
+	// The constructor rejects tables with no population.
+	for (int bin = 0; bin < nv; bin++)
+		buf[bin] /= sum;
 }
 					
 //..............................................................................
@@ -382,7 +284,7 @@ void fillAdjustedValues16(const uint16_t * sp, uint16_t * dp, int pitch,
 		{
 			for ( int w =  0; w <  wd; w ++)
 			{
-				uint16_t temp = buf[sp[w] >> (nb - 12)] * (1  << (nb ));
+				uint16_t temp = buf[sp[w] >> (nb - 12)] * ((1 << nb) - 1);
 				
 				dp[w] = sp[w] + ((temp - sp[w] ) * (100 - limit)) / 100; 
 				
@@ -407,7 +309,7 @@ void fillAdjustedValuesf(const float * sp, float * dp, int pitch,
 		for ( int w =  0; w <  wd; w ++)
 		{
 			
-			float temp = buf[int (sp[w] * max)] ;
+			float temp = buf[histogramFloatIndex(sp[w], max)];
 			dp[w] = sp[w] + (temp - sp[w] ) * mult;
 			
 		}
@@ -422,30 +324,8 @@ void fillAdjustedValuesf(const float * sp, float * dp, int pitch,
 
 int getMatchedValue( const float * mbuf, float val, int max)
 {
-	int start = 1.0 / val;
-
-	if( mbuf[start] == val)
-		return start;
-
-	for ( int i = start; i < max; i ++)
-	{
-		if ( i > start && mbuf[i] >= val )
-
-			return i;
-
-		else if( i == start && mbuf[i] > val)
-			// we are searching in wrong direction
-			break;
-	}
-
-	for ( int i = start; i >= 0; i --)
-	{
-		if ( mbuf[i] <= val)
-
-			return i;
-	}
-
-	return 0;
+	const float *match = std::lower_bound(mbuf, mbuf + max, val);
+	return match == mbuf + max ? max - 1 : (int)(match - mbuf);
 }
 
 //--------------------------------------------------------------------------------------
@@ -503,7 +383,7 @@ void fillMatchedValues16(const uint16_t * sp, uint16_t * dp, int pitch,
 			for ( int w =  0; w <  wd; w ++)
 			{
 				temp = hbuf[sp[w] >> (nb - 12) ];
-				uint16_t val = getMatchedValue( mbuf, temp, max) << (nb - 12) ;
+				uint16_t val = getMatchedValue(mbuf, temp, max) * ((1 << nb) - 1) / (max - 1);
 		
 				dp[w] =  sp[w] + (( val - sp[w] ) * (100 - limit)) / 100;
 			}
@@ -520,14 +400,14 @@ void fillMatchedValuesf(const float * sp, float * dp, int pitch,
 						int wd, int ht, int nb, float * hbuf,float * mbuf, int limit )
 {
 	int max = 4096;
-	float mult = 1.0f / max;
+	float mult = 1.0f / (max - 1);
 	float temp;
 
 	for( int h = 0; h <  ht; h ++)
 	{
 		for ( int w =  0; w <  wd; w ++)
 		{
-			temp = hbuf[int ( sp[w] * max) ];
+			temp = hbuf[histogramFloatIndex(sp[w], max - 1)];
 			float val = (getMatchedValue( mbuf,temp,max) * mult);
 		
 			dp[w] = sp[w] + ((val - sp[w]  ) * (100 - limit)) / 100;

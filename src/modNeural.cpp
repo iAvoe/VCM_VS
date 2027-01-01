@@ -9,6 +9,9 @@ Aug 26, 2017, Aug 20, 2020
 ********************************************************************************/  
 
 
+#include <memory>
+#include <new>
+
 typedef struct {
 
 	VSNode *node, *tnode;
@@ -71,8 +74,21 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 		float yetaplus = 1.2f;
 		float yetaminus = 0.5f;
 
-		const VSFrame *src = vsapi->getFrame(0, d->node, NULL, 0);
-		const VSFrame *trf = vsapi->getFrame(0, d->tnode, NULL, 0);
+		auto releaseFrame = [vsapi](const VSFrame *frame) {
+			if (frame)
+				vsapi->freeFrame(frame);
+		};
+		std::unique_ptr<const VSFrame, decltype(releaseFrame)> source(
+			vsapi->getFrame(0, d->node, NULL, 0), releaseFrame);
+		std::unique_ptr<const VSFrame, decltype(releaseFrame)> trainer(
+			vsapi->getFrame(0, d->tnode, NULL, 0), releaseFrame);
+		const VSFrame *src = source.get();
+		const VSFrame *trf = trainer.get();
+		if (!src || !trf)
+		{
+			vsapi->mapSetError(out, "Neural: could not fetch source or training frame");
+			return;
+		}
 
 		const VSVideoFormat *fi = &d->vi->format;
 		int plane = fi->colorFamily == cfRGB ? 2 - d->rgb : 0;
@@ -81,20 +97,19 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 		int src_stride = vsapi->getStride(src, plane);
 		const uint8_t *tp = vsapi->getReadPtr(trf, plane);
 		int t_stride = vsapi->getStride(trf, plane);
-		int bht = vsapi->getFrameHeight(src, plane);
-		int bwd = vsapi->getFrameWidth(src, plane);
 		int nbytes = fi->bytesPerSample;
 		int spitch = src_stride / nbytes;
-		int tpitch = t_stride / nbytes;
 		int nbits = fi->bitsPerSample;
 		// number of points available to train in each iteration
 		int xcases = (d->trx - d->tlx - d->xpts + 1);	// along x 
 		int ycases = (d->tby - d->tty - d->ypts + 1);	// along y
-		int cases = xcases*ycases;				// total points to train for each iteration
+		int64_t cases = (int64_t)xcases * ycases;	// training points per iteration
 		int inodes = d->inodes;
 		d->weights = new float[inodes];		// buffer to hold layer weights and   bias
-		int * offsets = new int[d->xpts * d->ypts];	// offsets from central point for each of Xpts X ypts around it
-		float *buf = new float[d->inodes * 6];
+		std::vector<int> offsetStorage(d->xpts * d->ypts);
+		int *offsets = offsetStorage.data();
+		std::vector<float> bufferStorage(d->inodes * 6);
+		float *buf = bufferStorage.data();
 		float *whcopy = buf;		// buffer to hold best  layer weights plus  bias
 		float *dedwt1 = whcopy + inodes;		// changing wts
 		float *dedwt2 = dedwt1 + inodes;
@@ -102,12 +117,16 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 		float *delta = deltaw + inodes;
 		float *input = delta + inodes;	// buffer to hold input plus one bias node
 		bool save = false;
-		float *sumerr = NULL;
+		std::vector<float> sumerr;
 		if (strcmp(d->txt, "save") == 0)
 		{
 			// create buffer to show error for each iteration
-
-			sumerr = new float[d->best * d->iter];
+			if ((size_t)d->iter > sumerr.max_size() / (size_t)d->best)
+			{
+				vsapi->mapSetError(out, "Neural: error history exceeds supported buffer size");
+				return;
+			}
+			sumerr.resize((size_t)d->best * d->iter);
 			save = true;
 		}
 
@@ -221,7 +240,7 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 				}
 
 				if (save)
-					sumerr[b * d->iter + i] = esum;
+					sumerr[(size_t)b * d->iter + i] = esum;
 
 				if (i == 0 && b == 0)
 				{
@@ -255,10 +274,6 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 		{
 			d->weights[nodes] = whcopy[nodes];
 		}
-		delete[]buf;
-		delete[]offsets;
-		vsapi->freeFrame(src);
-		vsapi->freeFrame(trf);
 
 		// training end
 
@@ -271,8 +286,6 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 			if (!ofile.is_open())
 			{
 				vsapi->mapSetError(out, "Neural: Could not open output file");
-				vsapi->freeNode(d->node);
-				vsapi->freeNode(d->tnode);
 				return;
 			}
 
@@ -321,7 +334,7 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 
 			int in = 0;
 
-			for (int bi = 0; bi < d->best * d->iter; bi ++)
+			for (size_t bi = 0; bi < sumerr.size(); bi++)
 			{
 				if ((bi % d->iter) == 0)
 				{
@@ -347,7 +360,8 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 
 			ofile.close();
 
-			delete[]sumerr;
+			if (!ofile)
+				vsapi->mapSetError(out, "Neural: could not write output file");
 		}
 	}
 
@@ -360,7 +374,6 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 		if (!ifile.is_open())
 		{
 			vsapi->mapSetError(out, "Neural: Could not open input file");
-			vsapi->freeNode(d->node);
 			return;
 		}
 
@@ -368,78 +381,54 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 
 
 		const char * title = "vcMod_Neural_xpts_ypts_inodes_and_Weights";
-		char buf[256];
-		buf[255] = '\0';
-
-		ifile >> buf;
-
-		if (strcmp(buf, title) != 0)
+		std::string token;
+		if (!(ifile >> token) || token != title)
 		{
 			ifile.close();
 			vsapi->mapSetError(out, "Neural: Incorrect input file");
-			vsapi->freeNode(d->node);
 			return;
 		}
 
-		int bitdepth;
-
-		ifile >> buf;
-		
-
-		if ((strcmp(buf, "RGB") == 0 && fi->colorFamily != cfRGB))
-		//	|| (strcmp(buf, "YUV") == 0 && fi->colorFamily != cfYUV)
-		//	|| (strcmp(buf, "GREY") == 0 && fi->colorFamily != cfGray)
-		
+		int bitdepth = 0;
+		const char *family = fi->colorFamily == cfRGB ? "RGB" : fi->colorFamily == cfYUV ? "YUV" : "GREY";
+		if (!(ifile >> token) || token != family)
 		{
 
 			ifile.close();
 			vsapi->mapSetError(out, "Neural: input file was for different colorFamily");
-			vsapi->freeNode(d->node);
 			return;
 
 		}
-		ifile >> buf >> bitdepth;
-
-		if (bitdepth != fi->bitsPerSample)
+		if (!(ifile >> token >> bitdepth) || token != "bitdepth" || bitdepth != fi->bitsPerSample)
 		{
 			ifile.close();
 			vsapi->mapSetError(out, "Neural: input file was for different  bit depth");
-			vsapi->freeNode(d->node);
 			return;
 		}
 
 
-		int npoints = 0;
-		ifile >> d->xpts >> d->ypts >> d->inodes >>buf >> d->bias;
-		
-
-		if (d->xpts * d->ypts < 9 || d->xpts * d->ypts > 225 || ((d->xpts * d->ypts) & 1) == 0 || d->xpts * d->ypts + 1 != d->inodes)
+		// The writer emits the literal "bias" between the node count and bias value.
+		if (!(ifile >> d->xpts >> d->ypts >> d->inodes >> token >> d->bias)
+			|| token != "bias" || !std::isfinite(d->bias)
+			|| d->xpts < 1 || d->xpts > 225 || d->ypts < 1 || d->ypts > 225
+			|| (d->xpts & 1) == 0 || (d->ypts & 1) == 0
+			|| d->xpts * d->ypts < 9 || d->xpts * d->ypts > 225
+			|| d->xpts * d->ypts + 1 != d->inodes)
 		{
 			ifile.close();
 			vsapi->mapSetError(out, "Neural: input file is corrupted");
-			vsapi->freeNode(d->node);
 			return;
 		}
 
 		d->weights = new float[d->inodes];
 
-		int count = 0;
-
-		for (int i = 0; i < d->inodes && !ifile.eof(); i++)
+		for (int i = 0; i < d->inodes; i++)
 		{
-
-			ifile >> d->weights[i];		// float value of weight
-
-			count++;
-		}
-
-		if (count != d->inodes)
-		{
-			ifile.close();
-			vsapi->mapSetError(out, "Neural: input file has fewer weights");
-			delete[] d->weights;
-			vsapi->freeNode(d->node);
-			return;
+			if (!(ifile >> d->weights[i]) || !std::isfinite(d->weights[i]))
+			{
+				vsapi->mapSetError(out, "Neural: input file has missing or invalid weights");
+				return;
+			}
 		}
 
 		ifile.close();
@@ -485,12 +474,10 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 	//	 int * off = (int*)vs_aligned_malloc((size_t)(d->inodes * sizeof(int)), (size_t)32);
 	//	 float * input = (float*)vs_aligned_malloc((size_t)(d->inodes * sizeof(float)), (size_t)64);
 
-		 // get memory from vs and not from system
-		 VSFrame *buf = vsapi->newVideoFrame(fi, d->inodes * (sizeof(int) + sizeof(float)), 1, src, core);
-		 uint8_t *bp = vsapi->getWritePtr(buf, 0);
-		 float * input = (float *)bp;
-
-		 int * offs = (int*)(input + d->inodes );
+		 // Validation limits kernels to 225 samples plus one bias node.
+		 // Scratch arrays also work for formats requiring even frame heights.
+		 float input[226];
+		 int offs[225];
 
 		 int np = fi->colorFamily == cfRGB ? 3 : 1;
 			 
@@ -572,7 +559,6 @@ VSNode *node, VSCore *core, const VSAPI *vsapi)
 			 }
 		 }
 		 
-		 vsapi->freeFrame(buf);
 		 vsapi->freeFrame(src);
 
 		 return dst;
@@ -587,6 +573,7 @@ static void VS_CC neuralFree(void *instanceData, VSCore *core, const VSAPI *vsap
 	vsapi->freeNode(d->node);
 	if (d->tnode)
 		vsapi->freeNode(d->tnode);
+	delete[] d->weights;
 	free(d);
 }
 
@@ -703,7 +690,7 @@ static void VS_CC neuralCreate(const VSMap *in,
 	VSMap *out, void *userData, VSCore *core,
 	const VSAPI *vsapi)
 {
-	NeuralData d;
+	NeuralData d{};
 	NeuralData *data;
 	int temp;
 	int err;
@@ -736,6 +723,13 @@ static void VS_CC neuralCreate(const VSMap *in,
 	d.vi = vsapi->getVideoInfo(d.node);
 	d.tnode = nullptr;
 	d.tvi = nullptr;
+	if (!isConstantVideoFormat(d.vi)
+		|| (d.vi->format.sampleType == stFloat && d.vi->format.bitsPerSample != 32))
+	{
+		vsapi->mapSetError(out, "Neural: input must have constant dimensions and use integer or 32-bit float samples");
+		vsapi->freeNode(d.node);
+		return;
+	}
 
 	if (d.vi->format.colorFamily != cfRGB && d.vi->format.colorFamily != cfYUV &&
 		d.vi->format.colorFamily != cfGray)
@@ -774,7 +768,9 @@ static void VS_CC neuralCreate(const VSMap *in,
 		if (err)
 			d.ypts = d.xpts;
 
-		if (d.xpts < 1 || d.ypts < 1 || d.xpts * d.ypts < 9 || d.xpts * d.ypts > 15 * 15 || ((d.xpts * d.ypts) & 1) == 0)
+		if (d.xpts < 1 || d.xpts > 225 || d.ypts < 1 || d.ypts > 225
+			|| (d.xpts & 1) == 0 || (d.ypts & 1) == 0
+			|| d.xpts * d.ypts < 9 || d.xpts * d.ypts > 225)
 		{
 			vsapi->mapSetError(out, "neural: xpts and ypts must be positive odd numbers with a product between 9 and 225. ");
 			vsapi->freeNode(d.node);
@@ -829,8 +825,10 @@ static void VS_CC neuralCreate(const VSMap *in,
 			d.tby = d.vi->height - d.ypts;
 
 		if (d.tlx < d.xpts / 2 || d.tty < d.ypts / 2
-			|| d.trx > d.vi->width - d.xpts / 2 || d.tby > d.vi->height - d.ypts / 2
-			|| (d.trx - d.tlx) * (d.tby - d.tty) < 10000)
+			|| d.trx > VSMIN(d.vi->width, d.tvi->width) - d.xpts / 2
+			|| d.tby > VSMIN(d.vi->height, d.tvi->height) - d.ypts / 2
+			|| (int64_t)d.trx - d.tlx < d.xpts || (int64_t)d.tby - d.tty < d.ypts
+			|| ((int64_t)d.trx - d.tlx) * ((int64_t)d.tby - d.tty) < 10000)
 		{
 			vsapi->mapSetError(out, "neural: trainig window should be in frame with borders of xpts/2 and ypts/2 and have atleast 10000 pixels");
 			vsapi->freeNode(d.node);
@@ -878,6 +876,13 @@ static void VS_CC neuralCreate(const VSMap *in,
 	}
 	
 	data = (NeuralData *)malloc(sizeof(d));
+	if (!data)
+	{
+		vsapi->freeNode(d.node);
+		if (d.tnode) vsapi->freeNode(d.tnode);
+		vsapi->mapSetError(out, "Neural: instance allocation failed");
+		return;
+	}
 	*data = d;
 
 	// Create a new filter and returns a reference to it. Always pass on the in and out
@@ -894,7 +899,20 @@ static void VS_CC neuralCreate(const VSMap *in,
 	// prefetch (such as a cache filter).
 	// If you filter is really fast (such as a filter that only resorts frames) you should set the
 	// nfNoCache flag to make the caching work smoother.
-	{ void *_vcm_inst = data; neuralInit(in, out, &_vcm_inst, nullptr, core, vsapi); if (vsapi->mapGetError(out)) { free(data); return; } }
+	try
+	{
+		void *instance = data;
+		neuralInit(in, out, &instance, nullptr, core, vsapi);
+	}
+	catch (const std::bad_alloc &)
+	{
+		vsapi->mapSetError(out, "Neural: training buffer allocation failed");
+	}
+	if (vsapi->mapGetError(out))
+	{
+		neuralFree(data, core, vsapi);
+		return;
+	}
 	if (data->tnode)
 	{
 		VSFilterDependency deps[] = { { data->node, rpGeneral }, { data->tnode, rpGeneral } };

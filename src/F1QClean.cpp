@@ -64,7 +64,9 @@ VCM_FFTW_PARAMS
 		fftwf_complex* outBuf;
 		float**sortBuf;
 	
-} F1QClean;	
+} F1QClean;
+
+static void VS_CC f1qcleanFree(void *instanceData, VSCore *core, const VSAPI *vsapi);
 	
 class LesserThan {
 public:
@@ -100,6 +102,13 @@ static void VS_CC f1qcleanInit(const VSMap *in, VSMap *out, void **instanceData,
 
 	int * facbuf = (int *) vs_aligned_malloc <int>(sizeof( int) *64, 32);	//maximum 64 factors, in this buf values filled are pairs of first is factor, second is dividend to be factored. At 
 								// a value of 1 no more factors	
+	if (!facbuf)
+	{
+		vsapi->mapSetError(out, "F1QClean: factor buffer allocation failed");
+		vsapi->freeNode(d->node);
+		free(d);
+		return;
+	}
 	//	wbest dimensions for speed. make sure starting with even number for width
 	int wdEven = ((d->vi->width + 3) >> 2) << 2;
 	d->wbest = getBestDim(wdEven, facbuf);
@@ -148,9 +157,17 @@ VCM_LOAD_FFTW_FUNCS(d, ok);
 			d->sortBuf = (float**)vs_aligned_malloc(sizeof(float*) * d->span, 32);
 		}
 		// get fft sine cosine config buffers allocated by plans	
-		d->pf = d->fftwf_plan_dft_r2c_1d(d->wbest, d->inBuf, d->outBuf, FFTW_MEASURE | FFTW_DESTROY_INPUT);
-
-		d->pin = d->fftwf_plan_dft_c2r_1d(d->wbest, d->outBuf, d->inBuf, FFTW_MEASURE | FFTW_DESTROY_INPUT);
+		if (d->inBuf && d->outBuf && (d->option != 2 || (d->ampSquareBuf && d->sortBuf)))
+		{
+			d->pf = d->fftwf_plan_dft_r2c_1d(d->wbest, d->inBuf, d->outBuf, FFTW_MEASURE | FFTW_DESTROY_INPUT);
+			d->pin = d->fftwf_plan_dft_c2r_1d(d->wbest, d->outBuf, d->inBuf, FFTW_MEASURE | FFTW_DESTROY_INPUT);
+		}
+	}
+	if (!d->pf || !d->pin)
+	{
+		vsapi->mapSetError(out, "F1QClean: buffer allocation or FFT planning failed");
+		f1qcleanFree(d, core, vsapi);
+		return;
 	}
 	
 }
@@ -374,8 +391,8 @@ static void VS_CC f1qcleanFree(void *instanceData, VSCore *core, const VSAPI *vs
 		}
 		d->fftwf_free(d->inBuf);
 		d->fftwf_free(d->outBuf);
-		d->fftwf_destroy_plan(d->pf);
-		d->fftwf_destroy_plan(d->pin);
+		if (d->pf) d->fftwf_destroy_plan(d->pf);
+		if (d->pin) d->fftwf_destroy_plan(d->pin);
 	}
 
 	if (d->hinstLib != NULL)
@@ -387,7 +404,7 @@ static void VS_CC f1qcleanFree(void *instanceData, VSCore *core, const VSAPI *vs
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f1qcleanCreate(const VSMap *in, VSMap *out, void *userData, VSCore *core, const VSAPI *vsapi)
 {
-    F1QClean d;
+    F1QClean d{};
     F1QClean *data;
     int err;
 	//int temp;
@@ -470,7 +487,7 @@ static void VS_CC f1qcleanCreate(const VSMap *in, VSMap *out, void *userData, VS
 // This function is responsible for validating arguments and creating a new filter
 static void VS_CC f1qlimitCreate(const VSMap* in, VSMap* out, void* userData, VSCore* core, const VSAPI* vsapi)
 {
-	F1QClean d;
+	F1QClean d{};
 	F1QClean* data;
 	int err;
 	//int temp;
