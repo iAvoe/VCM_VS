@@ -3,7 +3,7 @@ name: Build
 on:
   push:
     branches: [master, main]
-    tags: ['v*']
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -15,18 +15,53 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows x64, os: windows-latest, archs: AMD64, platform: windows-x64, vstest: true, fftw_simd: '-DENABLE_SSE=ON -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON' }
+          - {
+              name: Windows x64,
+              os: windows-latest,
+              archs: AMD64,
+              platform: windows-x64,
+              vstest: true,
+              fftw_simd: "-DENABLE_SSE=ON -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON",
+            }
           # No VapourSynth wheel for Windows on ARM on PyPI: only the core test runs there.
-          - { name: Windows arm64, os: windows-11-arm, archs: ARM64, platform: windows-arm64, vstest: false, fftw_simd: '' }
-          - { name: Linux x86_64, os: ubuntu-latest, archs: x86_64, platform: linux-x86_64, vstest: true, fftw_simd: '-DENABLE_SSE=ON -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON' }
-          - { name: Linux aarch64, os: ubuntu-24.04-arm, archs: aarch64, platform: linux-aarch64, vstest: true, fftw_simd: '' }
-          - { name: macOS arm64, os: macos-latest, archs: arm64, platform: macos-arm64, vstest: true, fftw_simd: '' }
+          - {
+              name: Windows arm64,
+              os: windows-11-arm,
+              archs: ARM64,
+              platform: windows-arm64,
+              vstest: false,
+              fftw_simd: "",
+            }
+          - {
+              name: Linux x86_64,
+              os: ubuntu-latest,
+              archs: x86_64,
+              platform: linux-x86_64,
+              vstest: true,
+              fftw_simd: "-DENABLE_SSE=ON -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON",
+            }
+          - {
+              name: Linux aarch64,
+              os: ubuntu-24.04-arm,
+              archs: aarch64,
+              platform: linux-aarch64,
+              vstest: true,
+              fftw_simd: "",
+            }
+          - {
+              name: macOS arm64,
+              os: macos-latest,
+              archs: arm64,
+              platform: macos-arm64,
+              vstest: true,
+              fftw_simd: "",
+            }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
+          python-version: "3.12"
 
       # Build single-precision static FFTW3f from local fftw-*.tar.gz in repo root
       # (no network access to fftw.org).
@@ -51,7 +86,11 @@ jobs:
           FFTW_PREFIX="${RUNNER_TEMP}/fftw3f"
           rm -rf "${FFTW_EXTRACT}" "${FFTW_BUILD}" "${FFTW_PREFIX}"
           mkdir -p "${FFTW_EXTRACT}"
-          tar -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            tar --force-local -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
+          else
+            tar -xzf "${FFTW_TARBALL}" -C "${FFTW_EXTRACT}"
+          fi
           FFTW_SRC=$(find "${FFTW_EXTRACT}" -mindepth 1 -maxdepth 1 -type d | head -n 1)
           if [ -z "${FFTW_SRC}" ]; then
             echo "::error::Failed to locate extracted FFTW source directory in ${FFTW_EXTRACT}." >&2
@@ -71,6 +110,7 @@ jobs:
           cmake -S "${FFTW_SRC}" -B "${FFTW_BUILD}" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="${FFTW_PREFIX}" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DBUILD_SHARED_LIBS=OFF \
             -DBUILD_TESTS=OFF \
             -DENABLE_FLOAT=ON \
@@ -97,41 +137,46 @@ jobs:
           meson test -C build-test --print-errorlogs
 
       - name: Build wheel
-        uses: pypa/cibuildwheel@v2.23
+        uses: pypa/cibuildwheel@v4
         env:
           # Pure VapourSynth C++ API v4 plugin: one interpreter is enough;
           # the wheel is re-tagged to py3-none below.
           CIBW_BUILD: cp312-*
-          CIBW_SKIP: '*-musllinux*'
+          CIBW_SKIP: "*-musllinux*"
           CIBW_ARCHS: ${{ matrix.archs }}
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
-          MACOSX_DEPLOYMENT_TARGET: '11.0'
-          CIBW_REPAIR_WHEEL_COMMAND_MACOS: ''
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+          CIBW_REPAIR_WHEEL_COMMAND_MACOS: ""
           # Static MSVC runtime (b_vscrt=mt) and static libfftw3f: nothing to bundle.
-          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: ''
+          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: ""
           # Build static FFTW3f inside manylinux container from local fftw-*.tar.gz
           # so glibc matches wheel ABI without accessing fftw.org.
+          # Use POSIX sh syntax because cibuildwheel executes before_build via `sh -c`.
           CIBW_BEFORE_BUILD_LINUX: |
-            set -euo pipefail
-            shopt -s nullglob
-            tarballs=("{project}"/fftw-*.tar.gz)
-            if [ "${#tarballs[@]}" -ne 1 ]; then
-              echo "Expected exactly one fftw-*.tar.gz in {project}, found: ${#tarballs[@]}" >&2
+            set -eu
+            set -- "{project}"/fftw-*.tar.gz
+            if [ ! -e "$1" ]; then
+              echo "No fftw-*.tar.gz found in {project}" >&2
+              exit 1
+            fi
+            if [ "$#" -ne 1 ]; then
+              echo "Expected exactly one fftw-*.tar.gz in {project}, found: $#" >&2
               exit 1
             fi
             rm -rf /tmp/fftw-src /tmp/fftw-build /tmp/fftw3f
             mkdir -p /tmp/fftw-src
-            tar -xzf "${tarballs[0]}" -C /tmp/fftw-src
+            tar -xzf "$1" -C /tmp/fftw-src
             FFTW_SRC=$(find /tmp/fftw-src -mindepth 1 -maxdepth 1 -type d | head -n 1)
             sed -i 's/COMPILE_FLAGS "${FMA_FLAG}"/COMPILE_FLAGS "${AVX2_FLAG} ${FMA_FLAG}"/' "${FFTW_SRC}/CMakeLists.txt"
             cmake -S "${FFTW_SRC}" -B /tmp/fftw-build \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_INSTALL_PREFIX=/tmp/fftw3f \
+              -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
               -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
               -DENABLE_FLOAT=ON -DDISABLE_FORTRAN=ON \
-              -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-              ${{ matrix.fftw_simd }}
+              ${{ matrix.fftw_simd }} \
+              -DCMAKE_POSITION_INDEPENDENT_CODE=ON
             cmake --build /tmp/fftw-build --parallel
             cmake --install /tmp/fftw-build
           CIBW_CONFIG_SETTINGS_LINUX: setup-args=-Dstatic_fftw=true setup-args=-Dfftw_dir=/tmp/fftw3f
@@ -168,7 +213,7 @@ jobs:
           ls plugin
           (cd plugin && python -m zipfile -c "../VCM-${version}-${{ matrix.platform }}.zip" *)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: build-${{ matrix.platform }}
           path: |
@@ -183,12 +228,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: build-*
           path: dist
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/**/*.whl
