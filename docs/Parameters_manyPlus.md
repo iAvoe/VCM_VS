@@ -852,15 +852,28 @@ For input format of RGB or YUV444 all 3 planes are processed. In case of other Y
 | `span`    | integer          | 7       | Span in which to examine. 5 to 49.                                                                                                                                                                                                 |
 | `limit`   | integer          | 1       | Limiting %age for `option = 1`. 0 to 99.                                                                                                                                                                                           |
 
-> **Frequency scale** values use the half-Nyquist scale
-> `0–256`, not the full `0–512` scale used by the current VCM_VS `F1QClean`.
-> For `option = 0`, `upto` must be at most `256 - span/2` (the error message
-> says “upto value must be less than 256 minus half of span”), `from` must be
-> at least `1 + span/2`, and `upto - from` must be at least `span/2`. For
-> `option = 1`, each frequency must lie between `span/2` and `256 - span/2`.
-> When migrating to current VCM_VS, double `from`/`upto` and approximately
-> double `span` (nearest odd value, at most 63; legacy `span > 31` cannot be
-> reproduced exactly).
+- **Frequency scale**
+  - Scale: half-Nyquist `0–256`, not the full `0–512` scale used by the current VCM_VS `F1QClean`.
+  - Bounds:
+    - `option = 0`:
+      - `from >= 1 + span/2`
+      - `upto <= 256 - span/2`
+        - Error wording: “upto value must be less than 256 minus half of span”.
+      - `upto - from >= span/2`
+    - `option = 1`: each frequency lies in `[span/2, 256 - span/2]`.
+  - Integer-division evaluation:
+    - Source: `Create_F1QClean` in `manyPlus_old/F1QClean.cpp`, using C++ `int` arithmetic.
+    - Precedence: `/` binds before `+`/`-`, and `/` truncates.
+      - `1 + span/2` means `1 + floor(span/2)`.
+      - It is neither `(1 + span)/2` nor the real-number value `1 + span/2`.
+    - Endpoints: checks reject only `<` / `>`, so equality passes despite the error wording (“more than” / “less than”).
+    - Example, `span = 30`:
+      - `span/2 = 15`
+      - Effective `from` minimum: `1 + 15 = 16`
+      - `from = 16` and `from = 17` pass; `from = 15` is rejected.
+  - Migration to current VCM_VS:
+    - Double `from`/`upto`.
+    - Approximately double `span`: nearest odd value, at most `63`; legacy `span > 31` cannot be reproduced exactly.
 
 ### Examples
 

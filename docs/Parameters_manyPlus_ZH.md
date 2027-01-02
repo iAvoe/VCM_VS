@@ -849,13 +849,28 @@ F1QClean 通过清理或限制频谱来消除噪声。位置频率数组取决�
 | `span`   | integer  | 7      | 检查跨度，5–49。                                                                                                            |
 | `limit`  | integer  | 1      | `option = 1` 时的限制百分比，0–99。                                                                                         |
 
-> **频率刻度**：数值使用半 Nyquist 刻度 `0–256`，而非当前
-> VCM_VS `F1QClean` 的完整 `0–512` 刻度。`option = 0` 时，`upto` 上限为
-> `256 - span/2`（报错文案为 “upto value must be less than 256 minus half of
-> span”），`from` 至少为 `1 + span/2`，且 `upto - from` 至少为 `span/2`；
-> `option = 1` 时每个频率须在 `span/2` 至 `256 - span/2` 之间。迁移到当前
-> VCM_VS 时，应将 `from`/`upto` 翻倍，`span` 约翻倍并取不超过 63 的相邻
-> 奇数；旧版 `span > 31` 无法精确复现。
+- **频率刻度**
+  - 刻度：半 Nyquist `0–256`，而非当前 VCM_VS `F1QClean` 的完整 `0–512` 刻度。
+  - 边界：
+    - `option = 0`：
+      - `from >= 1 + span/2`
+      - `upto <= 256 - span/2`
+        - 报错文案：“upto value must be less than 256 minus half of span”。
+      - `upto - from >= span/2`
+    - `option = 1`：每个频率须在 `[span/2, 256 - span/2]` 内。
+  - 整除求值：
+    - 来源：`manyPlus_old/F1QClean.cpp` 的 `Create_F1QClean`，以 C++ `int` 算术求值。
+    - 优先级：`/` 优先于 `+`/`-`，且 `/` 截断取整。
+      - `1 + span/2` 指 `1 + floor(span/2)`。
+      - 既不是 `(1 + span)/2`，也不是实数意义下的 `1 + span/2`。
+    - 端点：校验只拒绝 `<`/`>`，相等时通过，尽管报错文案写的是 “more than”/“less than”。
+    - 示例，`span = 30`：
+      - `span/2 = 15`
+      - `from` 的有效下限：`1 + 15 = 16`
+      - `from = 16` 和 `from = 17` 都通过；`from = 15` 会被拒绝。
+  - 迁移到当前 VCM_VS：
+    - 将 `from`/`upto` 翻倍。
+    - `span` 约翻倍并取不超过 `63` 的相邻奇数；旧版 `span > 31` 无法精确复现。
 
 ### 示例
 
