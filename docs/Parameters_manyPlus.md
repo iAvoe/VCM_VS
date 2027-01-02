@@ -852,7 +852,7 @@ For input format of RGB or YUV444 all 3 planes are processed. In case of other Y
 | `span`    | integer          | 7       | Span in which to examine. 5 to 49.                                                                                                                                                                                                 |
 | `limit`   | integer          | 1       | Limiting %age for `option = 1`. 0 to 99.                                                                                                                                                                                           |
 
-> **Frequency scale (legacy only):** values use the half-Nyquist scale
+> **Frequency scale** values use the half-Nyquist scale
 > `0–256`, not the full `0–512` scale used by the current VCM_VS `F1QClean`.
 > For `option = 0`, `upto` must be at most `256 - span/2` (the error message
 > says “upto value must be less than 256 minus half of span”), `from` must be
