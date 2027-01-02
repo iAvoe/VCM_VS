@@ -24,7 +24,13 @@ Turn rotates a frame, or a selected part of it, about a specified fulcrum (rotat
 
 The quality of processing `q` can be nearest-neighbour, bilinear, Lagrange, or Lanczos interpolation. Location precision `p` in quantiles can be specified.
 
-Most parameters can be varied linearly over the clip, from the starting input frame to the ending input frame. It checks that at least part of the rotating area is within the frame. Although part of the rotating disc can be located outside the frame by choosing axis coordinates beyond the frame boundary, this makes little sense, as parts of the display will go blank. However, the radius of the disc can be chosen larger to ensure the full frame is rotated.
+Most parameters can be varied linearly over the clip, from the starting input frame to the ending input frame. Initial and end values are paired as follows:
+- `r` / `er`: initial and end radius of the rotating disc.
+- `angle` / `eangle`: initial and end rotation angle.
+- `x` / `ex`, `y` / `ey`: initial and end rotation-axis coordinates.
+- `lx` / `elx`, `rx` / `rx`, `ty` / `ety`, `by` / `eby`: initial and end rectangle bounds (the end right-x row is named `rx` in the original documentation).
+
+It checks that at least part of the rotating area is within the frame. Although part of the rotating disc can be located outside the frame by choosing axis coordinates beyond the frame boundary, this makes little sense, as parts of the display will go blank. However, the radius of the disc can be chosen larger to ensure the full frame is rotated.
 
 The original documentation accepts RGB, YUY2 and planar YUV formats in all AviSynth+ bit depths.
 

@@ -56,6 +56,10 @@ Horizontal adaptive noise filtering.
 
 Luma histogram equalization or matching. Constant YUV or Gray input is required.
 
+`table` pairs are `[luma_percent, population_percent]`:
+- `luma_percent`: 0–100. Values strictly increase across pairs.
+- `population_percent`: 0–100. Type 3 requires a positive population sum; type 4 requires nondecreasing cumulative populations.
+
 | Parameter | Type  | Default         | Meaning and constraints                                                                                                                                                                                                                                                                             |
 |-----------|-------|-----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `type`    | int   | 1               | 1 equalization, 2 reference-frame matching, 3 population-table matching, 4 cumulative-population matching.                                                                                                                                                                                          |
@@ -189,9 +193,23 @@ Row-wise frequency filtering or spectrum inspection.
 | `nrows`   | int   | `max(1,min(H/2,H-strow))` | Analysis row count, ≥1 and `strow+nrows` ≤ H.                                                          |
 | `gamma`   | float | 0.05                      | Read in test mode. Finite, 0.00001–1.0. Spectrum display scaling.                                      |
 
-Custom pairs are `[frequency, gain_percent]`. Frequencies strictly increase within 0–512. Gains are 1–100, including a strictly positive lower bound.
+Custom pairs are `[frequency, gain_percent]`:
+- `frequency`: 0–512. Frequencies strictly increase across pairs.
+- `gain_percent`: 1–100, including a strictly positive lower bound.
 
-Ordinary quartets are `[type, frequency, third, degree]`. Type 0 attenuates a frequency interval, 1 cuts high frequencies, 2 cuts low frequencies, 3 passes a band, 4 rejects a band. `frequency` is 1–512 and `degree` is 1–12. For type 0, `third` is the interval end, from `frequency` through 512. For types 3–4 it is bandwidth percent, 1–100. Types 1–2 ignore the third field.
+Ordinary quartets are `[type, frequency, third, degree]`:
+- `type`
+  - `0` attenuates a frequency interval
+  - `1` Low pass (cuts high frequencies)
+  - `2` High pass (cuts low frequencies)
+  - `3` Band pass
+  - `4` Inverse band pass (blocks a band).
+- `frequency`: 1–512.
+- `third`
+  - Under `type 0`, the interval end, from `frequency` through 512.
+  - Under `type 3–4`, bandwidth percent, 1–100.
+  - Types 1–2 ignore the 3rd field.
+- `degree`: 1–12.
 
 ### F1QClean
 
@@ -226,11 +244,30 @@ Cascade two-dimensional frequency filters.
 | `gamma`   | float | 0.05    | Test mode only. Finite, 0.00001–5.0.                                                  |
 | `fspec`   | int[] | —       | 1–12 groups of 5 integers `[symmetry,type,a,b,degree]`.                               |
 
-`symmetry` is 1 circular, 2 horizontal, 3 vertical, 4 angular fan, 5 point. `type` is 1 low cut, 2 high cut, 3 band pass, 4 band reject, 5 notch. `degree` is 1–24.
-
-- Symmetries 1–3 with types 1, 2 or 5 require `a` in 0–255. With types 3–4, require `0 ≤ a < b ≤ 256`.
-- Symmetry 4 uses angles in degrees. Types 1, 2 and 5 require `a` in 1–89 or 91–179. Types 3–4 require `a` in 1–88 or 91–178, `a < b ≤179`, and if `a <89` then `b ≤89`.
-- Symmetry 5 uses signed point coordinates `a` and `b`, each −256–256.
+Each `fspec` group is `[symmetry, type, a, b, degree]`:
+- `symmetry`
+  - `1` circular
+  - `2` horizontal
+  - `3` vertical
+  - `4` angular fan
+  - `5` point
+- `type`
+  - `1` low cut
+  - `2` high cut
+  - `3` band pass
+  - `4` band reject
+  - `5` notch
+- `a`
+  - Symmetries 1–3 with types 1, 2 or 5: 0–255.
+  - Symmetries 1–3 with types 3–4: `0 ≤ a < b ≤ 256`.
+  - Symmetry 4 (angles in degrees): types 1, 2 and 5 require `a` in 1–89 or 91–179; types 3–4 require `a` in 1–88 or 91–178, `a < b ≤179`, and if `a <89` then `b ≤89`.
+  - Symmetry 5: signed point coordinate, −256–256.
+- `b`
+  - Band types 3–4 under symmetries 1–3: the upper end, with `a < b ≤ 256`.
+  - Symmetry 4: the upper angle, subject to the `a` rules above.
+  - Symmetry 5: signed point coordinate, −256–256.
+  - Types 1, 2 and 5 under symmetries 1–3: present but unused.
+- `degree`: 1–24.
 - All groups contain five fields, including fields unused by the selected design.
 
 ### F2QLimit
@@ -243,6 +280,11 @@ Limit spectral peaks near selected 2D coordinates.
 | `inner`   | int   | `grid/10` | 0–`grid`. Inner limiting region.                                                                                                                     |
 | `warn`    | int   | 1         | 0–2. Handling of search regions meeting the origin or axes. 0 accepts, 1 rejects regions containing the origin, 2 also rejects regions meeting axes. |
 | `fspec`   | int[] | —         | 1–20 triplets `[horizontal_frequency,vertical_frequency,limit_percent]`. Horizontal 0–255, vertical −256–255, limit 0–99.                            |
+
+Each `fspec` triplet is `[horizontal_frequency, vertical_frequency, limit_percent]`:
+- `horizontal_frequency`: 0–255.
+- `vertical_frequency`: −256–255.
+- `limit_percent`: 0–99.
 
 The implementation validates the scaled search region during initialization. Its error message describing groups of five is outdated.
 

@@ -66,6 +66,27 @@ The frequency-domain parameters fall into five categories:
     - `F2Quiver`: at most 12 five-tuples.
     - `F2QLimit`: at most 20 triples.
 
+Reading the grouped parameters field by field:
+
+- `F1Quiver.filter` — custom pairs `[frequency, gain_percent]`:
+  - `frequency`: 0–512, strictly increasing across pairs.
+  - `gain_percent`: 1–100.
+- `F1Quiver.filter` — ordinary quartets `[type, frequency, third, degree]`:
+  - `type`: `0` attenuates an interval, `1` low pass (cuts high frequencies), `2` high pass (cuts low frequencies), `3` band pass, `4` inverse band pass.
+  - `frequency`: 1–512.
+  - `third`: under `type 0`, the interval end (`frequency`–512); under types 3–4, bandwidth percent (1–100); types 1–2 ignore it.
+  - `degree`: 1–12.
+- `F2Quiver.fspec` — five-tuples `[symmetry, type, a, b, degree]`:
+  - `symmetry`: `1` circular, `2` horizontal, `3` vertical, `4` angular fan, `5` point.
+  - `type`: `1` low cut, `2` high cut, `3` band pass, `4` band reject, `5` notch.
+  - `a`: symmetries 1–3 with types 1, 2 or 5 take 0–255; with types 3–4, `0 ≤ a < b ≤ 256`; symmetry 4 uses angles (see `Parameters.md`); symmetry 5 uses a signed point coordinate (−256–256).
+  - `b`: upper band end or angle for types 3–4, second point coordinate for symmetry 5, otherwise present but unused.
+  - `degree`: 1–24.
+- `F2QLimit.fspec` — triples `[horizontal_frequency, vertical_frequency, limit_percent]`:
+  - `horizontal_frequency`: 0–255.
+  - `vertical_frequency`: −256–255.
+  - `limit_percent`: 0–99.
+
 - **Peak cleaning/limiting parameters**
   - `F1QClean`: `span`, `fromf`, `upto`.
   - `F1QLimit`: `span`, `limit`, `freqs`.

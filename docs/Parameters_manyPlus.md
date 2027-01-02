@@ -386,7 +386,9 @@ This function adjusts the histogram of a frame by either equalizing it or by mat
 
 The function accepts RGB, YUY2 and planar colour formats. The clip to be processed and the clip to be used for matching need not have identical colour formats and dimensions. For example, the processing clip can be YV12, 720×480 pixels, while the matching clip is YUY2, 256×16 pixels. However, their bit depths must be the same.
 
-If matching with given table values, then a matching clip need not be specified. The second parameter is a table of integer pairs. Each pair consists of a luma (intensity) value and the second number is % population (`type = 3`) or % cumulative population (`type = 4`) at this value. The table is normalised by the function and so approximate values are OK. Not more than 25 pairs can be specified. It will be possible to input by table any desired histogram shape. The plugin linearly interpolates and extrapolates to construct a full normalised histogram from these values. In case of RGB input, the selected colour histogram is tweaked (in case all 3 colour components of RGB input are to be tweaked, the function may be invoked in the script 3 times). For other formats only the Y value histogram is tweaked.
+If matching with given table values, then a matching clip need not be specified. The second parameter is a table of integer pairs `[luma_percent, population_percent]`:
+- `luma_percent`: luma (intensity) value as % of maximum, 0–100, increasing monotonically.
+- `population_percent`: % population (`type = 3`) or % cumulative population (`type = 4`) at this luma value. The table is normalised by the function and so approximate values are OK. Not more than 25 pairs can be specified. It will be possible to input by table any desired histogram shape. The plugin linearly interpolates and extrapolates to construct a full normalised histogram from these values. In case of RGB input, the selected colour histogram is tweaked (in case all 3 colour components of RGB input are to be tweaked, the function may be invoked in the script 3 times). For other formats only the Y value histogram is tweaked.
 
 This function is thread-safe (`MT_NICE_FILTER`) and supports all AviSynth+ supported formats (except stacked formats).
 
@@ -733,18 +735,31 @@ The frequency values must correspond to what is indicated by the ruler in F1QTes
 
 Standard filters included are low cut (high pass), high cut (low pass), band stop, band pass and notch reject filters of either Gaussian or Butterworth type. Up to 15 of these standard filters can be cascaded. A filter can also be custom (user) designed instead of using the cascaded standard filters. The custom-designed filter is smoothed by a 5-point average.
 
-Each standard filter is specified by a 4-integer set:
-
-- First integer value: 1 low cut (high pass), 2 high cut (low pass), 3 band pass, 4 band stop, or 5 notch (reject).
-- Second value: the frequency, 50% amplitude cut-off or centre frequency of notch filter.
-- Third value: `freq2` value to be used for band pass or band stop, and must be specified even if not relevant.
-- Fourth value: if 0 then Gaussian filter; otherwise the degree of sharpness of the Butterworth filter.
+Each standard filter is specified by a 4-integer set `[type, frequency, third, degree]`:
+- `type`
+  - `1` low cut (high pass)
+  - `2` high cut (low pass)
+  - `3` band pass
+  - `4` band stop
+  - `5` notch (reject)
+  - `0` attenuates an interval (added in May 2021; see `third` below)
+- `frequency`
+  - For types 1–5, the 50% amplitude cut-off or notch centre frequency.
+  - For `type 0`, `freq1`, the start of the attenuated interval.
+- `third`
+  - `freq2` for band pass or band stop, and must be specified even if not relevant.
+  - For `type 0`, `freq2`, the end of the attenuated interval.
+  - For types 1, 2 and 5, present but unused.
+- `degree`
+  - `0` selects a Gaussian filter; otherwise the sharpness degree of the Butterworth filter.
+  - For `type 0`, attenuation between `freq1` and `freq2`: `0` means no attenuation, `1` is for 1/2, `2` for 1/3 and so on; `12` is for 1/13.
 
 Up to 15 × 4 such values can be specified. Each filter cascades over the other.
 
-In May 2021 another filter type was added. If the first value is zero, then the second is `freq1`, the third is `freq2`, and the 4th value is by how much the amplitude is attenuated between `freq1` and `freq2`. 0 means no attenuation, 1 is for 1/2, 2 for 1/3 and so on; 12 is for 1/13.
-
-Alternatively, by opting for Custom, the filter is specified by a series of frequency and amplitude pairs. The first amplitude value is backward-propagated up to zero frequency, and the last pair amplitude is propagated up to the Nyquist frequency. The frequency values must increase monotonically. The custom filter is smoothed with a 5-point average.
+Alternatively, by opting for Custom, the filter is specified by pairs `[frequency, amplitude_percent]`:
+- `frequency`: must increase monotonically across pairs.
+- `amplitude_percent`: the first amplitude is backward-propagated up to zero frequency, and the last pair's amplitude is propagated up to the Nyquist frequency.
+- The custom filter is smoothed with a 5-point average.
 
 F1QTest displays in the left half of the frame the averaged power spectrum of the specified row(s) in two panels, the top one with gamma scale and the specified filter profile. The lower panel shows the unscaled (only normalised) version. In the other half of the frame the remaining part of the input image is shown. A horizontal ruler with graduations (100s, 50s and 10s) assists in specifying frequency values. The spectral display will be the averaged spectrum of the starting row to the end row. This smooths out a lot of noise and brings out persistent frequencies.
 
@@ -786,7 +801,10 @@ In the image on the left is input, in the middle is F1Quiver output and on the r
 
 The frequency-domain filter functions require the FFTW3f 32-bit DLL or, for 64-bit, the FFTW3f 64-bit DLL, to be in the path.
 
-F1QClean cleans or limits the frequency spectrum to eliminate noise. In `option = 0`, the spectrum between the first and second values in the frequency array is examined within `span` at each frequency. If the median is more than the original value, it is substituted by the median value. In `option = 1`, the maximum value within a span around the specified frequency values are limited to the %age of the original. Up to ten noise spike frequencies can be specified in this option. An image is defined mostly by the low frequencies. As such, general cleaning of them may be avoided. Choose the first value as high as possible.
+F1QClean cleans or limits the frequency spectrum to eliminate noise. The positional frequency array depends on `option`:
+- `option = 0`: exactly 2 values, `[from, upto]`. The spectrum between `from` and `upto` is examined within `span` at each frequency; if the median is more than the original value, it is substituted by the median value.
+- `option = 1`: 1–10 individual spike frequencies. The maximum value within `span` around each frequency is limited to `limit` percent of the original.
+An image is defined mostly by the low frequencies. As such, general cleaning of them may be avoided. Choose the first value as high as possible.
 
 It processes row by row using a one-dimensional FFT. The frequency values must correspond to what is indicated by the ruler in F1QTest.
 
@@ -821,17 +839,32 @@ Filter values specified must correspond to those seen in the F2QTest display. Fr
 
 Homomorphic filtering: the input image can be considered as the multiplication of incident light and the reflectivity of objects. While incident light varies usually slowly, the reflectivity varies more quickly. Homomorphic filtering is done to separate these components and specifying an appropriate low cut (high pass) filter. Scaling may be needed.
 
-Standard filters are specified by sets of 5 integers:
-
-- First integer: symmetry — 1 circular, 2 horizontal, 3 vertical, 4 linear fan, 5 point.
-- Second integer: type — 1 low cut, 2 high cut, 3 band pass, 4 band stop, 5 notch.
-- Third integer: `freq1` (frequency of low cut or high cut, notch frequency, low frequency of band) or x-frequency coordinate of a point, or `angle1` for a linear fan.
-- Fourth integer: `freq2` (high frequency of band, or `angle2` for a linear fan) or y-frequency coordinate of a point.
-- Fifth integer: degree of sharpness. 0 to 24. If 0, a Gaussian filter; otherwise a Butterworth filter is designed.
+Standard filters are specified by sets of 5 integers `[symmetry, type, a, b, degree]`:
+- `symmetry`
+  - `1` circular
+  - `2` horizontal
+  - `3` vertical
+  - `4` linear fan
+  - `5` point
+- `type`
+  - `1` low cut
+  - `2` high cut
+  - `3` band pass
+  - `4` band stop
+  - `5` notch
+- `a` (`freq1` / `angle1` / x-coordinate)
+  - Symmetries 1–3: frequency of low/high cut, notch frequency, or low frequency of a band.
+  - Symmetry 4: `angle1` in degrees. The fan must wholly lie within 1–89 degrees or 91–179 degrees.
+  - Symmetry 5: x-frequency coordinate of a point.
+- `b` (`freq2` / `angle2` / y-coordinate)
+  - Symmetries 1–3: high frequency of a band for types 3–4; present but unused for types 1, 2 and 5.
+  - Symmetry 4: `angle2`. For band pass or reject, `a` must be less than `b`.
+  - Symmetry 5: y-frequency coordinate of a point.
+- `degree`: sharpness, 0–24. `0` selects a Gaussian filter; otherwise a Butterworth filter is designed.
 
 Up to 12 such sets can be specified and they will be cascaded.
 
-In case of the fan filter, `angle1` and `angle2` are to be specified in place of `freq1` and `freq2`. The fan must wholly lie within 1 to 89 degrees or 91 to 179 degrees. For band pass or reject, `angle1` must be less than `angle2`. The fan filter is designed depending upon the input angles (for 1 to 89) in the 1st and 3rd quadrants, or (for 91 to 179) in the 2nd and 4th quadrants surrounding the origin. So a second fan filter may need to be specified to cover all quadrants if so desired.
+For symmetry 4, the fan filter is designed depending upon the input angles (for 1 to 89) in the 1st and 3rd quadrants, or (for 91 to 179) in the 2nd and 4th quadrants surrounding the origin. So a second fan filter may need to be specified to cover all quadrants if so desired.
 
 Please note that all filters have diagonal quadrant symmetry, as the power spectrum behaves such. (First and third quadrants are similar, so also 2nd and 4th quadrants.)
 
@@ -870,13 +903,12 @@ Types of filter in frequency domain:
 
 F2Qlimit transforms the image into the 2D frequency domain, attenuates at specified locations and transforms back into the image domain. This is easier to use than the more daunting but powerful F2Quiver function. This function operates in the frequency domain and requires the FFTW3 32-bit DLL or, for 64-bit AviSynth+, the FFTW3 64-bit DLL. As these DLLs are not thread-safe, this function operates in `MT_SERIALIZED` state.
 
-Filter values specified must correspond to those seen in the F2QTest display. Filters are specified by sets of 3 integers:
+Filter values specified must correspond to those seen in the F2QTest display. Filters are specified by sets of 3 integers `[x_frequency, y_frequency, retention_percent]`:
+- `x_frequency`: frequency along width. Should be positive.
+- `y_frequency`: frequency along height. As the spectrum is diagonally symmetrical, specify the corresponding frequency (plus or minus).
+- `retention_percent`: %age of retention.
 
-- First integer: frequency along width x.
-- Second integer: frequency along height y.
-- Third integer: %age of retention.
-
-x should be positive. As the spectrum is diagonally symmetrical, specify the corresponding frequency y (plus or minus). Up to 12 such sets can be specified and they will be cascaded.
+Up to 12 such sets can be specified and they will be cascaded.
 
 The function searches the maximum value around this point within −`grid` to +`grid`. Frequency values in a square of `inner` are multiplied by %age / 100.
 
@@ -1112,6 +1144,10 @@ Only RGB, Y and YUV444 (no subsampling) formats are processed. Preferably the in
 | `thresh` | float | 0.1 | Threshold for distinguishing focus and out of focus. 0 to 1.0. |
 | `rgb` | integer | 7 | If RGB format input, planes to be considered. 1 to 7. Add as required with r = 4, g = 2, b = 1. |
 | `yuv` | integer | 7 | If YUV format input, planes to be considered. 1 to 7. Add as required with y = 4, u = 2, v = 1. |
+
+`rgb` and `yuv` are bit masks, not counts:
+- `rgb`: add `r = 4`, `g = 2`, `b = 1` for each plane to consider (7 = all three).
+- `yuv`: add `y = 4`, `u = 2`, `v = 1` for each plane to consider (7 = all three).
 
 ### Examples
 

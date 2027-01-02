@@ -66,6 +66,27 @@
     - `F2Quiver`：最多 12 组五元组。
     - `F2QLimit`：最多 20 组三元组。
 
+按字段逐项读分组参数：
+
+- `F1Quiver.filter` — 自定义对 `[频率, 增益百分比]`：
+  - `频率`：0–512，各对之间严格递增。
+  - `增益百分比`：1–100。
+- `F1Quiver.filter` — 普通四元组 `[type, frequency, third, degree]`：
+  - `type`：`0` 衰减区间，`1` 低通（截止高频），`2` 高通（截止低频），`3` 带通，`4` 逆带通。
+  - `frequency`：1–512。
+  - `third`：`type = 0` 时为区间终点（`frequency`–512）；`type = 3–4` 时为带宽百分比（1–100）；`type = 1–2` 忽略。
+  - `degree`：1–12。
+- `F2Quiver.fspec` — 五元组 `[symmetry, type, a, b, degree]`：
+  - `symmetry`：`1` 圆形，`2` 水平，`3` 垂直，`4` 角度扇形，`5` 点。
+  - `type`：`1` 低切，`2` 高切，`3` 带通，`4` 带阻，`5` 陷波。
+  - `a`：symmetry=1–3 且 type=1、2、5 时为 0–255；type=3–4 时满足 `0 ≤ a < b ≤ 256`；symmetry=4 使用角度（详见 `Parameters_ZH.md`）；symmetry=5 使用有符号点坐标（−256–256）。
+  - `b`：type=3–4 时为上端/上角度，symmetry=5 时为第二点坐标，其余存在但未使用。
+  - `degree`：1–24。
+- `F2QLimit.fspec` — 三元组 `[水平频率, 垂直频率, 限制百分比]`：
+  - `水平频率`：0–255。
+  - `垂直频率`：−256–255。
+  - `限制百分比`：0–99。
+
 - **峰值清理/限制参数**
   - `F1QClean`：`span`、`fromf`、`upto`。
   - `F1QLimit`：`span`、`limit`、`freqs`。
