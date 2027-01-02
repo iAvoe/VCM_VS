@@ -694,9 +694,13 @@ Depends on whether to use the full-circle or partial-circle path
 - Partial-circle output always keeps the input `W × H`, as does full-circle test mode
 
 > Full-circle, non-test output is a square of side `2·oRadius`.
+> 
 > Let `φ = fov·π/360` (half-FOV, in radians).
+> 
 > Focal length `f` is `frad / sin φ` (method 1), `frad / φ` (2), `frad / (2·sin(φ/2))` (3), `frad / (2·tan(φ/2))` (4) or `frad / tan φ` (5).
+> 
 > Then `α = atan(frad / f)`, `θ = asin(clamp(sin α · rix, ±0.9999999))` and `oRadius = (int)(f · tan θ)` (truncated); `oRadius ≤ 0` is an error.
+> 
 > `sqr` changes the coordinate mapping, not the size.
 
 ### IFishI
