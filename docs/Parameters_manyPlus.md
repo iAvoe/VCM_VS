@@ -740,6 +740,11 @@ These parameters mainly depend upon the lens of the camera, focal length of lens
 | `rix`     | float   | 1.15             | Refraction-like scaling, not a measured lens refractive index.<br /> Positive value between 1.0 and 1.5. Same relation as `Fisheye`: correcting fisheye uses `sin α = sin θ / rix` (`θ` = corrected perspective angle, `α` = fisheye angle),<br /> while generating fisheye reverses it to `sin θ = rix · sin α`, with `α` recovered from the fisheye radius by the method's projection and perspective radius `f·tan θ`.<br /> `rix = 1` gives `α = θ`.<br /> Unused by the barrel/pincushion methods.                                        |
 | `fdia`    | integer | Frame width      | Diameter of fisheye image.<br /> Between 128 and a value to ensure at least part of the fish is in frame.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
+**Output resolution**
+
+- Output always keeps the input `W × H`, in both test and normal modes and for all methods 1–10.
+- Unlike `Fisheye`, there is no full-circle / partial-circle dispatch and no output-radius calculation; `fdia`, `fk` and `rix` only affect the coordinate mapping, not the size.
+
 ## Frequency-domain filters
 
 All functions in this section operate in `MT_SERIALIZED` state and require the FFTW3f DLL (32-bit or 64-bit, as appropriate) to be in the path.
