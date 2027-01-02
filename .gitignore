@@ -10,5 +10,5 @@ plugin/
 __pycache__/
 .vs/
 
-VCM_VS-master
-ColorBalance_VS_AVS_Plus
+ColorBalance_VS_AVS_Plus/
+manyPlus_old/
