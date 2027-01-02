@@ -25,7 +25,12 @@ Port of V.C. Mohan's **VCM** VapourSynth filter collection from API V3 to V4, pl
 ## Parameter Reference
 
 - [English](docs/Parameters.md)
-- [简体中文](docs/Parameters-ZH.md)
+- [中文](docs/Parameters_ZH.md)
+
+### AviSynth `manyPlus` Parameter Reference
+
+- [English](docs/Parameters_manyPlus.md)
+- [中文](docs/Parameters_manyPlus_ZH.md)
 
 ## Build from Source
 
