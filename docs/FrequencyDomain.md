@@ -1,4 +1,4 @@
-# Frequency-domain filters explained
+# Frequency-domain filters guide
 
 [中文](FrequencyDomain_ZH.md) · [Parameter reference](Parameters.md)
 

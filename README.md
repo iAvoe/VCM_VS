@@ -27,6 +27,11 @@ Port of V.C. Mohan's **VCM** VapourSynth filter collection from API V3 to V4, pl
 - [English](docs/Parameters.md)
 - [中文](docs/Parameters_ZH.md)
 
+### Frequency Domain Filters Guide
+
+- [English](docs/FrequencyDomain.md)
+- [中文](docs/FrequencyDomain_ZH.md)
+
 ### AviSynth `manyPlus` Parameter Reference
 
 - [English](docs/Parameters_manyPlus.md)
@@ -66,20 +71,20 @@ Single-precision FFTW3 is statically linked by default, so no FFTW library is ne
 
 ## Project Layout
 
-| Path | Description |
-|------|-------------|
-| `src/vcm.cpp` | API v4 frontend: plugin init, filter registration, includes all filter sources |
-| `src/vcm_vs4_compat.h` | v3 → v4 compatibility layer: FFTW3f bindings, aligned allocation, function adapters |
-| `src/fftwlite.h` | FFTW3f binding switch (static vs dynamic) |
-| `src/vcm_simd.h` / `src/vcm_simd.cpp` | SIMD interface, runtime CPU detection, scalar reference kernels, dispatch |
-| `src/vcm_x86_avx*.cpp`, `src/vcm_neon.cpp` | SIMD row kernels (no FMA, strict IEEE order) |
-| `src/mod*.cpp`, `src/move*.cpp`, `src/F*.cpp`, … | The 32 filter implementations, compiled into `vcm.cpp` via `#include` |
-| `meson.build`, `meson_options.txt`, `pyproject.toml` | Build system, options (`static_fftw`, `fftw_dir`) and wheel definition |
-| `.github/workflows/build.yml` | CI: builds static FFTW3f from the bundled tarball, tests and packages for five platforms |
-| `test/` | Kernel bit-pattern and shared-helper tests (`meson test`), plus end-to-end VapourSynth tests (`test_vcm.py`) |
-| `vapoursynth/` | Bundled VapourSynth API 4 headers |
-| `fftw-3.3.11.tar.gz` | Bundled FFTW source archive used by CI (no network access needed) |
-| `vcm_old.dll` | Original VCM plugin binary for VapourSynth API v3; reference only, not part of the build |
+| Path                                                 | Description                                                                                                  |
+|------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| `src/vcm.cpp`                                        | API v4 frontend: plugin init, filter registration, includes all filter sources                               |
+| `src/vcm_vs4_compat.h`                               | v3 → v4 compatibility layer: FFTW3f bindings, aligned allocation, function adapters                          |
+| `src/fftwlite.h`                                     | FFTW3f binding switch (static vs dynamic)                                                                    |
+| `src/vcm_simd.h` / `src/vcm_simd.cpp`                | SIMD interface, runtime CPU detection, scalar reference kernels, dispatch                                    |
+| `src/vcm_x86_avx*.cpp`, `src/vcm_neon.cpp`           | SIMD row kernels (no FMA, strict IEEE order)                                                                 |
+| `src/mod*.cpp`, `src/move*.cpp`, `src/F*.cpp`, …     | The 32 filter implementations, compiled into `vcm.cpp` via `#include`                                        |
+| `meson.build`, `meson_options.txt`, `pyproject.toml` | Build system, options (`static_fftw`, `fftw_dir`) and wheel definition                                       |
+| `.github/workflows/build.yml`                        | CI: builds static FFTW3f from the bundled tarball, tests and packages for five platforms                     |
+| `test/`                                              | Kernel bit-pattern and shared-helper tests (`meson test`), plus end-to-end VapourSynth tests (`test_vcm.py`) |
+| `vapoursynth/`                                       | Bundled VapourSynth API 4 headers                                                                            |
+| `fftw-3.3.11.tar.gz`                                 | Bundled FFTW source archive used by CI (no network access needed)                                            |
+| `vcm_old.dll`                                        | Original VCM plugin binary for VapourSynth API v3; reference only, not part of the build                     |
 
 ## Code Fixes
 

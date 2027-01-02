@@ -1,4 +1,4 @@
-# 频域滤镜说明
+# 频域滤镜指南
 
 [English](FrequencyDomain.md) · [参数参考](Parameters_ZH.md)
 
