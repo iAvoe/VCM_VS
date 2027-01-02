@@ -402,12 +402,25 @@ Correct a fish-eye projection. Constant RGB, YUV444 or Gray input is required. N
 | `yo`      | int   | H/2                                        | Fish-eye center y.                                                                                                       |
 | `frad`    | int   | `max(abs(xo),abs(W-xo),abs(yo),abs(H-yo))` | Radius.<br /> Explicit values must be ≥64.<br /> Radius ≤INT_MAX/2 and W×H ≤INT_MAX/4.<br /> The fish-eye region must intersect the frame. |
 | `sqr`     | int   | 1                                          | Nonzero enables square-to-disc coordinate mapping.                                                                       |
-| `rix`     | float | 1.15                                       | Finite, 1–1.5.<br /> Refractive-index-like projection coefficient.                                                             |
+| `rix`     | float | 1.15                                       | Finite, 1–1.5.<br /> Refraction-like scaling, not a measured lens refractive index: in methods 1–5, `sin α = sin θ / rix`, where `θ = atan(r_out / focal)` is the corrected perspective angle and `α` is the fisheye angle; `r_in` is then computed from `α` by the method's projection (`f·sin α`, `f·α`, `2f·sin(α/2)`, `2f·tan(α/2)` or `f·tan α`). `rix = 1` gives `α = θ`; larger values give a smaller `α` for a given `θ` and a larger output radius. `asin` arguments are clamped. |
 | `fov`     | float | 120                                        | Finite, 40–170 degrees.<br /> Field of view.                                                                                   |
 | `test`    | int   | 0                                          | Nonzero enables test dots and dimming.                                                                                   |
 | `dim`     | float | 0.25                                       | Test mode only.<br /> Finite, 0–1.<br /> Dimming amount, multiplier `1-dim`.                                                         |
 | `q`       | int   | 1                                          | Normal mode only, 1–4. 1 nine-point selection,<br /> 2 bilinear,<br /> 3 cubic,<br /> 4 Lanczos.                                           |
 | `dots`    | int   | 2                                          | Test mode only, 1–4.<br /> Larger values give closer dots.                                                                     |
+
+**Output resolution**
+
+Depends on whether to use the full-circle or partial-circle path
+- Full-circle requires `xo − frad ≥ 0`, `xo + frad < W`, `yo − frad ≥ 0` and `yo + frad < H` (strict `<`)
+- Otherwise, if the fisheye circle at least partially intersects the frame, the partial-circle path is used; if it does not intersect at all, an error is returned
+- Partial-circle output always keeps the input `W × H`, as does full-circle test mode
+
+> Full-circle, non-test output is a square of side `2·oRadius`.
+> Let `φ = fov·π/360` (half-FOV, in radians).
+> Focal length `f` is `frad / sin φ` (method 1), `frad / φ` (2), `frad / (2·sin(φ/2))` (3), `frad / (2·tan(φ/2))` (4) or `frad / tan φ` (5).
+> Then `α = atan(frad / f)`, `θ = asin(clamp(sin α · rix, ±0.9999999))` and `oRadius = (int)(f · tan θ)` (truncated); `oRadius ≤ 0` is an error.
+> `sqr` changes the coordinate mapping, not the size.
 
 ## Generators and other filters
 
