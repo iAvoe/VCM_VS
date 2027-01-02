@@ -46,8 +46,8 @@ Packed RGB (8 and 16 bit), YUY2 and 8, 16 or 32-bit planar formats are supported
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip to be smoothed. |
-| `rad` | integer | 3 | Radius of grid to use. A number between 3 and 32. |
-| `sd` | float | 1.5 | Standard deviation. Must be more than 0. |
+| `rad` | integer | 3 | Radius of grid to use.<br /> A number between 3 and 32. |
+| `sd` | float | 1.5 | Standard deviation.<br /> Must be more than 0. |
 | `u` | boolean | `false` | Whether U-plane smoothing is required. |
 | `v` | boolean | `false` | Whether V-plane smoothing is required. |
 
@@ -72,7 +72,7 @@ Packed RGB (8 and 16 bit), YUY2 and 8, 16 or 32-bit planar formats are supported
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
 | `edge` | boolean | `true` | Whether edges are to be preserved. |
-| `span` | integer | 5 | Span of filter. An odd number between 3 and `width / 4`. |
+| `span` | integer | 5 | Span of filter.<br /> An odd number between 3 and `width / 4`. |
 | `uv` | boolean | `true` | Whether U and V are also to be filtered. |
 | `plus` | float | 0.02 | Plus tolerance. 0 to 0.5. |
 | `minus` | float | 0.02 | Minus tolerance. 0 to 0.5. |
@@ -93,9 +93,9 @@ The input clip preferably should be field-based.
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. Preferably have the fields separated. |
-| `x` | integer | 5 | Blur end-point x coordinate, or radius of blur. For `"focus"`: 2 to 1/8 of the smaller window dimension. For `"line"`: −1/8 to 1/8 of frame width. For `"rect"`: 1 to 1/8 of frame width. |
-| `y` | integer | 5 | Blur end-point coordinate. For `"line"`: −1/8 to 1/8 of window height. For `"rect"`: 1 to 1/8 of frame height. |
+| `clip` | clip | — | Input clip.<br /> Preferably have the fields separated. |
+| `x` | integer | 5 | Blur end-point x coordinate, or radius of blur.<br /> For `"focus"`: 2 to 1/8 of the smaller window dimension.<br /> For `"line"`: −1/8 to 1/8 of frame width.<br /> For `"rect"`: 1 to 1/8 of frame width. |
+| `y` | integer | 5 | Blur end-point coordinate.<br /> For `"line"`: −1/8 to 1/8 of window height.<br /> For `"rect"`: 1 to 1/8 of frame height. |
 | `blur` | string | `"line"` | Type of blur: `"line"`, `"focus"` or `"rect"`. |
 | `uv` | boolean | `false` | Whether U and V are also to be processed. |
 
@@ -173,13 +173,13 @@ The process tries to retain the sharpness of the image, though some blurring may
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| `sf` | integer | 0 | Frame number in which the specified window is located. Within the clip. |
+| `sf` | integer | 0 | Frame number in which the specified window is located.<br /> Within the clip. |
 | `xgrid` | integer | 5 | Number of pixels along the x axis in the moving grid. 3 to 9. |
 | `ygrid` | integer | `xgrid` | Number of pixels along the y axis in the moving grid. 3 to 9. |
-| `lx` | integer | — | Window left x for computing global variance. Within the clip, less than `rx`. Must be specified. |
-| `ty` | integer | — | Window top y for computing global variance. Within the clip, less than `by`. Must be specified. |
-| `wd` | integer | — | Window width for computing global variance. `lx + wd` must be within the frame. Must be specified. |
-| `ht` | integer | — | Window height for computing global variance. `ty + ht` must be within the frame. Must be specified. |
+| `lx` | integer | — | Window left x for computing global variance.<br /> Within the clip, less than `rx`.<br /> Must be specified. |
+| `ty` | integer | — | Window top y for computing global variance.<br /> Within the clip, less than `by`.<br /> Must be specified. |
+| `wd` | integer | — | Window width for computing global variance.<br /> `lx + wd` must be within the frame.<br /> Must be specified. |
+| `ht` | integer | — | Window height for computing global variance.<br /> `ty + ht` must be within the frame.<br /> Must be specified. |
 | `uv` | boolean | `true` | Whether U and V of YUY2 and YUV formats are to be processed. |
 | `a` | boolean | `false` | Whether the A value of RGB formats is to be processed. |
 | `show` | boolean | `false` | Whether variance values are to be displayed as an error message. |
@@ -213,9 +213,9 @@ It is thread-safe (`MT_NICE_FILTER`).
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
 | `opt` | string | `"dilate"` | Type of process opted: `"dilate"`, `"erode"`, `"open"`, `"close"` or `"median"`. |
-| `iter` | integer | 1 | Number of iterations. 1 to 6. Applicable for dilate and erode options only. |
+| `iter` | integer | 1 | Number of iterations. 1 to 6.<br /> Applicable for dilate and erode options only. |
 | `str` | string | `"square"` | Structural element opted: `"square"`, `"plus"`, `"x"`, `"y"`, `"z"`, `"-"`, `"l"`, `"H"` or `"file"`. |
-| `file` | string | — | Filename with full path. A valid file name with full path; must be specified for `str = "file"`. |
+| `file` | string | — | Filename with full path.<br /> A valid file name with full path; must be specified for `str = "file"`. |
 
 ### Examples
 
@@ -276,19 +276,19 @@ To save time in future for the same situation, the derived weights can be saved 
 |---|---|---|---|
 | `clip` | clip | — | Input clip to be processed. |
 | `txt` | string | `"none"` | Whether weights derived are to be saved for future, read from a past file, or not bothered: `"save"`, `"read"` and `"none"`. |
-| `fname` | string | — | File name with full path to be used. A valid file for save and read options. |
+| `fname` | string | — | File name with full path to be used.<br /> A valid file for save and read options. |
 | `train` | clip | — | Training clip as target. |
-| `xpts` | integer | 3 | Number of grid points along width. 1 to 225. `xpts * ypts` must not exceed 225 or be less than 9. |
-| `ypts` | integer | `xpts` | Number of grid points along height. 1 to 225. `xpts * ypts` must not exceed 225 or be less than 9. |
-| `tlx` | integer | `xpts` | Top-left x coordinate of training window. `xpts / 2 + 1` to a reasonable value. |
-| `tty` | integer | `ypts` | Top y coordinate of training window. `ypts / 2 + 1` to a reasonable value. |
-| `trx` | integer | `width - xpts` | Top-right x coordinate of training window. `width - xpts / 2 + 1` to a reasonable value. Window width must be at least 100. |
-| `tby` | integer | `height - ypts` | Bottom y coordinate of training window. `height - ypts / 2 + 1` to a reasonable value. At least 100. |
-| `iter` | integer | 2000 | Number of iterations with each set of starting weights. A positive number. |
+| `xpts` | integer | 3 | Number of grid points along width. 1 to 225.<br /> `xpts * ypts` must not exceed 225 or be less than 9. |
+| `ypts` | integer | `xpts` | Number of grid points along height. 1 to 225.<br /> `xpts * ypts` must not exceed 225 or be less than 9. |
+| `tlx` | integer | `xpts` | Top-left x coordinate of training window.<br /> `xpts / 2 + 1` to a reasonable value. |
+| `tty` | integer | `ypts` | Top y coordinate of training window.<br /> `ypts / 2 + 1` to a reasonable value. |
+| `trx` | integer | `width - xpts` | Top-right x coordinate of training window.<br /> `width - xpts / 2 + 1` to a reasonable value.<br /> Window width must be at least 100. |
+| `tby` | integer | `height - ypts` | Bottom y coordinate of training window.<br /> `height - ypts / 2 + 1` to a reasonable value.<br /> At least 100. |
+| `iter` | integer | 2000 | Number of iterations with each set of starting weights.<br /> A positive number. |
 | `wset` | boolean | `false` | Whether a new seed is to be used to generate starting weights. |
 | `bestof` | integer | 1 | Number of different starting weight sets. 1 to 10. |
-| `rgb` | integer | 1 | Colour to be used for training RGB data. 0 for red, 1 for green, 2 for blue. |
-| `tfn` | integer | 0 | Frame number of the train clip to be used as target for the input clip frame zero. Must be within the train clip. |
+| `rgb` | integer | 1 | Colour to be used for training RGB data. 0 for red,<br /> 1 for green,<br /> 2 for blue. |
+| `tfn` | integer | 0 | Frame number of the train clip to be used as target for the input clip frame zero.<br /> Must be within the train clip. |
 
 ### Examples
 
@@ -316,9 +316,9 @@ All AviSynth+ supported colour spaces — RGB, YUY2 and planar formats with 8, 1
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
 | `opt` | string | `"both"` | Option of process: `"salt"`, `"pepper"` or `"both"`. |
-| `uv` | boolean | `true` | Whether UV processing is required. `true` for U, V process, `false` for not processing U, V. |
-| `avg` | boolean | `true` | Whether to replace with the average value. `true` for average, `false` for max value of neighbourhood for salt and minimum value for pepper. |
-| `feedback` | integer | 0 | Number of feedback loops in processing to be used. Applicable only if `avg` is true. 0 to 10. |
+| `uv` | boolean | `true` | Whether UV processing is required.<br /> `true` for U, V process, `false` for not processing U, V. |
+| `avg` | boolean | `true` | Whether to replace with the average value.<br /> `true` for average, `false` for max value of neighbourhood for salt and minimum value for pepper. |
+| `feedback` | integer | 0 | Number of feedback loops in processing to be used.<br /> Applicable only if `avg` is true. 0 to 10. |
 
 ### Examples
 
@@ -347,13 +347,13 @@ This function is thread-safe (`MT_NICE_FILTER`).
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| `sh` | integer | 2 | Sharpening factor for RGB or Y values. −10 to 10; both `sh` and `sm` must not be 0 for RGB formats. Use a small value. |
+| `sh` | integer | 2 | Sharpening factor for RGB or Y values. −10 to 10; both `sh` and `sm` must not be 0 for RGB formats.<br /> Use a small value. |
 | `sm` | integer | 2 | Smoothing factor for RGB or Y plane. 0 to 10; both `sh` and `sm` must not be 0 for RGB formats. |
 | `smu` | integer | 2 | Smoothing factor for U plane (for YUY and YV12 only). 0 to 10. |
 | `smv` | integer | 2 | Smoothing factor for V plane (for YUY and YV12 only). 0 to 10. |
-| `c4` | boolean | `true` | Whether nearest 4 or 8 are to be used for connectivity. `true` for connect 4, `false` for connect 8. |
-| `useclip` | bool | `false` | Whether to use a different clip for segmenting. `true` for use clip, `false` for segment and process the same clip. |
-| `sclip` | clip | — | Clip for segmenting, if `useclip` is true. A valid clip, not the one at the first parameter. Need not be specified if `useclip` is false. |
+| `c4` | boolean | `true` | Whether nearest 4 or 8 are to be used for connectivity.<br /> `true` for connect 4, `false` for connect 8. |
+| `useclip` | bool | `false` | Whether to use a different clip for segmenting.<br /> `true` for use clip, `false` for segment and process the same clip. |
+| `sclip` | clip | — | Clip for segmenting, if `useclip` is true.<br /> A valid clip, not the one at the first parameter.<br /> Need not be specified if `useclip` is false. |
 
 ### Examples
 
@@ -395,10 +395,10 @@ This function is thread-safe (`MT_NICE_FILTER`) and supports all AviSynth+ suppo
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip (histogram of which is to be tweaked). |
-| — | — | — | Histogram table of values, to be specified only if `table` is true. A sequence of integer pairs: luma value % of maximum (0 to 100%, increasing monotonically) and % population or cumulative population at this luma value (non-negative; in case of `type = 4`, should monotonically increase and max value is 100%). |
-| `type` | integer | 1 | Type of process: 1 for equalization, 2 for matching with specified frame, 3 for matching with a given table of luma, population %ages, 4 for matching with a table of luma vs cumulative population %ages. |
-| `mclip` | clip | Dummy clip | Clip in which the image for matching is available. A valid clip to be specified for `type = 2` option. |
-| `mf` | integer | 0 | Frame number on clip for matching. Within the clip; may be specified for `type = 2` option. |
+| — | — | — | Histogram table of values, to be specified only if `table` is true.<br /> A sequence of integer pairs: luma value % of maximum (0 to 100%, increasing monotonically) and % population or cumulative population at this luma value (non-negative; in case of `type = 4`, should monotonically increase and max value is 100%). |
+| `type` | integer | 1 | Type of process: 1 for equalization,<br /> 2 for matching with specified frame,<br /> 3 for matching with a given table of luma, population %ages,<br /> 4 for matching with a table of luma vs cumulative population %ages. |
+| `mclip` | clip | Dummy clip | Clip in which the image for matching is available.<br /> A valid clip to be specified for `type = 2` option. |
+| `mf` | integer | 0 | Frame number on clip for matching.<br /> Within the clip; may be specified for `type = 2` option. |
 | `limit` | integer | 100 | Limit on % of change in value from original for tweaking allowed. 1 to 100. |
 | `rgb` | integer | 1 (green) | Colour of RGB input to process. 0: red, 1: green, 2: blue. |
 
@@ -454,8 +454,8 @@ This is thread-safe (`MT_NICE_FILTER`).
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip to be smoothed. |
-| `grid` | integer | 5 | Size of square grid. An odd number between 3 and 15. |
-| `tol` | float | 0.1 | Tolerance. More than 0 to 1.0. |
+| `grid` | integer | 5 | Size of square grid.<br /> An odd number between 3 and 15. |
+| `tol` | float | 0.1 | Tolerance.<br /> More than 0 to 1.0. |
 | `uv` | boolean | `true` | U and V plane smoothing. |
 
 ### Examples
@@ -489,16 +489,16 @@ By the use of test mode, the values of the coefficients can be arrived at. For a
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. RGB or planar YUV444 or Y format only. |
-| `a` | float | 0.005 | Coefficient `a` (xa in independent mode and start value in test mode). Between 0.0 and 0.5. |
-| `b` | float | 0.005 | Coefficient `b` (xb in independent mode and start value in test mode). Between 0.0 and 0.5. |
-| `c` | float | 0.005 | Coefficient `c` (xc in independent mode and start value in test mode). Between 0.0 and 0.5. |
-| `pin` | boolean | `false` | Whether to correct pincushion or barrel-type distortion. `true` for pin, `false` for barrel. |
+| `clip` | clip | — | Input clip.<br /> RGB or planar YUV444 or Y format only. |
+| `a` | float | 0.005 | Coefficient `a` (xa in independent mode and start value in test mode).<br /> Between 0.0 and 0.5. |
+| `b` | float | 0.005 | Coefficient `b` (xb in independent mode and start value in test mode).<br /> Between 0.0 and 0.5. |
+| `c` | float | 0.005 | Coefficient `c` (xc in independent mode and start value in test mode).<br /> Between 0.0 and 0.5. |
+| `pin` | boolean | `false` | Whether to correct pincushion or barrel-type distortion.<br /> `true` for pin, `false` for barrel. |
 | `method` | integer | 1 | Method to be used. 1 or 2. |
-| `q` | integer | 1 | Interpolation scheme: 1 Manipal, 2 bilinear, 3 bicubic 4×4, 4 Lanczos 6×6. |
-| `test` | boolean | `false` | Whether in test mode. `true` for test, `false` for normal. |
-| `dim` | float | 0.5 | Dimming factor in test mode. Between 0 and 1.0. |
-| `dots` | int | 2 | Dot density (test mode only). Between 1 and 4. |
+| `q` | integer | 1 | Interpolation scheme: 1 Manipal,<br /> 2 bilinear,<br /> 3 bicubic 4×4,<br /> 4 Lanczos 6×6. |
+| `test` | boolean | `false` | Whether in test mode.<br /> `true` for test, `false` for normal. |
+| `dim` | float | 0.5 | Dimming factor in test mode.<br /> Between 0 and 1.0. |
+| `dots` | int | 2 | Dot density (test mode only).<br /> Between 1 and 4. |
 
 ### Examples
 
@@ -538,22 +538,22 @@ The Grid function can help specifying coordinates correctly.
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Clip to be skewed into quadrilateral or deskewed into rectangle. |
-| — | clip | — | Clip to be used as background. The original documentation gives this row no parameter name. |
+| — | clip | — | Clip to be used as background.<br /> The original documentation gives this row no parameter name. |
 | `resize` | string | `"cubic"` | Interpolation method to be used: `"lanczos"`, `"cubic"`, `"line"` or `"point"`. |
-| `qx` | float | 0 | Q left-top x coordinate. No limit given. |
-| `qy` | float | 0 | Q left-top y coordinate. No limit given. |
-| `qx1` | float | Frame width − 1 | Q right-top x coordinate. No limit given. |
-| `qy1` | float | 0 | Q right-top y coordinate. No limit given. |
-| `qx2` | float | Frame width − 1 | Q right-bottom x coordinate. No limit given. |
-| `qy2` | float | Height − 1 | Q right-bottom y coordinate. No limit given. |
-| `qx3` | float | 0 | Q left-bottom x coordinate. No limit given. |
-| `qy3` | float | Frame height − 1 | Q left-bottom y coordinate. No limit given. |
-| `lx` | float | 0 | R left x coordinate. No limit given. |
-| `rx` | float | Frame width − 1 | R right x coordinate. No limit given. |
-| `ty` | float | 0 | R top y coordinate. No limit given. |
-| `by` | float | Frame height − 1 | R bottom y coordinate. No limit given. |
-| `qr` | boolean | `true` | Whether quadrilateral-to-rectangle conversion. `true` for Q to R, `false` for R to Q. |
-| `norm` | boolean | `false` | Whether normalised coordinates are specified. `true` for normalised, `false` for real. |
+| `qx` | float | 0 | Q left-top x coordinate.<br /> No limit given. |
+| `qy` | float | 0 | Q left-top y coordinate.<br /> No limit given. |
+| `qx1` | float | Frame width − 1 | Q right-top x coordinate.<br /> No limit given. |
+| `qy1` | float | 0 | Q right-top y coordinate.<br /> No limit given. |
+| `qx2` | float | Frame width − 1 | Q right-bottom x coordinate.<br /> No limit given. |
+| `qy2` | float | Height − 1 | Q right-bottom y coordinate.<br /> No limit given. |
+| `qx3` | float | 0 | Q left-bottom x coordinate.<br /> No limit given. |
+| `qy3` | float | Frame height − 1 | Q left-bottom y coordinate.<br /> No limit given. |
+| `lx` | float | 0 | R left x coordinate.<br /> No limit given. |
+| `rx` | float | Frame width − 1 | R right x coordinate.<br /> No limit given. |
+| `ty` | float | 0 | R top y coordinate.<br /> No limit given. |
+| `by` | float | Frame height − 1 | R bottom y coordinate.<br /> No limit given. |
+| `qr` | boolean | `true` | Whether quadrilateral-to-rectangle conversion.<br /> `true` for Q to R, `false` for R to Q. |
+| `norm` | boolean | `false` | Whether normalised coordinates are specified.<br /> `true` for normalised, `false` for real. |
 
 ### Examples
 
@@ -614,25 +614,25 @@ Many of the parameters may be linearly varied over the clip length. The variatio
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| `bg` | clip | — | Clip for background. If not specified, the original clip is used as background. |
-| `r` | integer | Half of diagonal of frame | Initial radius of rotating disc. More than 0. |
-| `angle` | float | 45 | Initial angle of rotation in degrees. No limit. Positive is clockwise. |
-| `x` | float | `width / 2` | Initial x coordinate of rotation axis. At least part of the disc should be in the frame. |
-| `y` | float | `height / 2` | Initial y coordinate of rotation axis. At least part of the disc should be in the frame. |
-| `q` | integer | 3 (Bicubic) | Interpolation type: 1 nearest neighbour, 2 bilinear 2×2, 3 bicubic 4×4, 4 Lanczos 6×6. |
-| `er` | integer | `r` | End radius of rotating disc. More than 0. |
-| `eangle` | float | `angle` | End angle of rotation in degrees. No limit. The original documentation states “−ve clockwise”. |
-| `ex` | float | `x` | End x coordinate of rotation axis. At least part of the disc should be in the frame. |
-| `ey` | float | `y` | End y coordinate of rotation axis. At least part of the disc should be in the frame. |
-| `lx` | integer | 0 | Initial left x coordinate of rectangle to display. Should be in the frame. |
-| `rx` | integer | `width - 1` | Initial right x coordinate of rectangle to display. Should be in the frame. |
-| `ty` | integer | 0 | Initial top y coordinate of rectangle to display. Should be in the frame. |
-| `by` | integer | `height - 1` | Initial bottom y coordinate of rectangle to display. Should be in the frame. |
-| `elx` | integer | `lx` | End left x coordinate of rectangle to display. Should be in the frame. |
-| `rx` | integer | `rx` | End right x coordinate of rectangle to display, as named in the original documentation. Should be in the frame. |
-| `ety` | integer | `ty` | End top y coordinate of rectangle to display. Should be in the frame. |
-| `eby` | integer | `by` | End bottom y coordinate of rectangle to display. Should be in the frame. |
-| `p` | integer | 4 | Location percentile accuracy. Should be 2 to 10. |
+| `bg` | clip | — | Clip for background.<br /> If not specified, the original clip is used as background. |
+| `r` | integer | Half of diagonal of frame | Initial radius of rotating disc.<br /> More than 0. |
+| `angle` | float | 45 | Initial angle of rotation in degrees.<br /> No limit.<br /> Positive is clockwise. |
+| `x` | float | `width / 2` | Initial x coordinate of rotation axis.<br /> At least part of the disc should be in the frame. |
+| `y` | float | `height / 2` | Initial y coordinate of rotation axis.<br /> At least part of the disc should be in the frame. |
+| `q` | integer | 3 (Bicubic) | Interpolation type: 1 nearest neighbour,<br /> 2 bilinear 2×2,<br /> 3 bicubic 4×4,<br /> 4 Lanczos 6×6. |
+| `er` | integer | `r` | End radius of rotating disc.<br /> More than 0. |
+| `eangle` | float | `angle` | End angle of rotation in degrees.<br /> No limit.<br /> The original documentation states “−ve clockwise”. |
+| `ex` | float | `x` | End x coordinate of rotation axis.<br /> At least part of the disc should be in the frame. |
+| `ey` | float | `y` | End y coordinate of rotation axis.<br /> At least part of the disc should be in the frame. |
+| `lx` | integer | 0 | Initial left x coordinate of rectangle to display.<br /> Should be in the frame. |
+| `rx` | integer | `width - 1` | Initial right x coordinate of rectangle to display.<br /> Should be in the frame. |
+| `ty` | integer | 0 | Initial top y coordinate of rectangle to display.<br /> Should be in the frame. |
+| `by` | integer | `height - 1` | Initial bottom y coordinate of rectangle to display.<br /> Should be in the frame. |
+| `elx` | integer | `lx` | End left x coordinate of rectangle to display.<br /> Should be in the frame. |
+| `rx` | integer | `rx` | End right x coordinate of rectangle to display, as named in the original documentation.<br /> Should be in the frame. |
+| `ety` | integer | `ty` | End top y coordinate of rectangle to display.<br /> Should be in the frame. |
+| `eby` | integer | `by` | End bottom y coordinate of rectangle to display.<br /> Should be in the frame. |
+| `p` | integer | 4 | Location percentile accuracy.<br /> Should be 2 to 10. |
 | `norm` | boolean | `false` | Are coordinates normalised? |
 
 ### Examples
@@ -673,18 +673,18 @@ The parameters to be specified mainly depend upon the lens of the camera, field 
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. RGB or planar YUV444 or Y format only. |
-| `xo` | int | Frame width / 2 | Image centre x coordinate. Can be outside the frame. |
-| `yo` | int | Frame height / 2 | Image centre y coordinate. Can be outside the frame. |
-| `q` | int | 1 | Type of interpolation: 1 Manipal scheme, 2 bilinear, 3 bicubic, 4 Lanczos 6×6. |
-| `test` | boolean | `false` | Whether in test mode. `true` for test, `false` for normal. |
+| `clip` | clip | — | Input clip.<br /> RGB or planar YUV444 or Y format only. |
+| `xo` | int | Frame width / 2 | Image centre x coordinate.<br /> Can be outside the frame. |
+| `yo` | int | Frame height / 2 | Image centre y coordinate.<br /> Can be outside the frame. |
+| `q` | int | 1 | Type of interpolation: 1 Manipal scheme,<br /> 2 bilinear,<br /> 3 bicubic,<br /> 4 Lanczos 6×6. |
+| `test` | boolean | `false` | Whether in test mode.<br /> `true` for test, `false` for normal. |
 | `dots` | int | 2 | Density of dots in test mode. 1 to 4. |
 | `method` | int | 3 | Type of correction scheme. 1 to 5. |
-| `sqr` | boolean | `true` | Whether output is to be fitted to square. Applicable only if the fisheye image is fully within the input frame. |
-| `dim` | float | 0.5 | Dim factor for ease of viewing over the image in test mode. Between 0.0 and 1.0. |
-| `fov` | float | 120 | Field of view of lens in degrees. Between 40 and 170. |
-| `rix` | float | 1.15 | Refraction coefficient. Positive value between 1.0 and 1.5. |
-| `frad` | integer | Frame width / 2 | Radius of fisheye image. Between 64 and a value to ensure at least part of the fish is in frame. |
+| `sqr` | boolean | `true` | Whether output is to be fitted to square.<br /> Applicable only if the fisheye image is fully within the input frame. |
+| `dim` | float | 0.5 | Dim factor for ease of viewing over the image in test mode.<br /> Between 0.0 and 1.0. |
+| `fov` | float | 120 | Field of view of lens in degrees.<br /> Between 40 and 170. |
+| `rix` | float | 1.15 | Refraction coefficient.<br /> Positive value between 1.0 and 1.5. |
+| `frad` | integer | Frame width / 2 | Radius of fisheye image.<br /> Between 64 and a value to ensure at least part of the fish is in frame. |
 
 ### IFishI
 
@@ -711,17 +711,17 @@ These parameters mainly depend upon the lens of the camera, focal length of lens
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. RGB or planar YUV444 or Y format only. |
-| `xo` | int | Frame width / 2 | Image centre x coordinate. Can be outside the frame. |
-| `yo` | int | Frame height / 2 | Image centre y coordinate. Can be outside the frame. |
-| `q` | int | 1 | Type of interpolation: 1 Manipal scheme, 2 bilinear, 3 bicubic, 4 Lanczos 6×6. |
-| `test` | boolean | `false` | Whether in test mode. `true` for test, `false` for normal. |
+| `clip` | clip | — | Input clip.<br /> RGB or planar YUV444 or Y format only. |
+| `xo` | int | Frame width / 2 | Image centre x coordinate.<br /> Can be outside the frame. |
+| `yo` | int | Frame height / 2 | Image centre y coordinate.<br /> Can be outside the frame. |
+| `q` | int | 1 | Type of interpolation: 1 Manipal scheme,<br /> 2 bilinear,<br /> 3 bicubic,<br /> 4 Lanczos 6×6. |
+| `test` | boolean | `false` | Whether in test mode.<br /> `true` for test, `false` for normal. |
 | `dots` | int | 2 | Density of dots in test mode. 1 to 4. |
 | `method` | int | 5 | Type of correction scheme. 1 to 10. |
-| `dim` | float | 0.5 | Dim factor for ease of viewing over the image in test mode. Between 0.0 and 1.0. |
-| `fk` | float | 2.5 | Correction coefficient. Positive value, usually between 2.0 and 3.0. |
-| `rix` | float | 1.15 | Refraction coefficient. Positive value between 1.0 and 1.5. |
-| `fdia` | integer | Frame width | Diameter of fisheye image. Between 128 and a value to ensure at least part of the fish is in frame. |
+| `dim` | float | 0.5 | Dim factor for ease of viewing over the image in test mode.<br /> Between 0.0 and 1.0. |
+| `fk` | float | 2.5 | Correction coefficient.<br /> Positive value, usually between 2.0 and 3.0. |
+| `rix` | float | 1.15 | Refraction coefficient.<br /> Positive value between 1.0 and 1.5. |
+| `fdia` | integer | Frame width | Diameter of fisheye image.<br /> Between 128 and a value to ensure at least part of the fish is in frame. |
 
 ## Frequency-domain filters
 
@@ -771,14 +771,14 @@ F1QTest and F1Quiver accept only planar YUV or packed RGB formats. F1QTest uses 
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. YUY2 not accepted. |
-| — | sets of integers | — | Array of values. For “custom”, pairs of frequency and percentage amplitude must follow. Each standard filter has a set of 4 values. Need not be specified for F1QTest. |
+| `clip` | clip | — | Input clip.<br /> YUY2 not accepted. |
+| — | sets of integers | — | Array of values.<br /> For “custom”, pairs of frequency and percentage amplitude must follow.<br /> Each standard filter has a set of 4 values.<br /> Need not be specified for F1QTest. |
 | `custom` | boolean | `false` | Is the filter of custom design? |
 | `morph` | boolean | `false` | Whether homomorphic filtering is to be done. |
-| `row` | integer | Top row | Starting row number of frame to use for F1QTest. Ignored by F1Quiver. Within frame height. |
-| `erow` | integer | `row + 50` | Ending row number of frame to use for F1QTest. Ignored by F1Quiver. Not less than `row` and within frame height. |
-| `gamma` | float | 0.1 | Gamma value to be used for scaling the spectrum in F1QTest. Ignored by F1Quiver. 1.0 is no scaling. |
-| `uv` | boolean | `false` | Whether planar U and V planes are also to be filtered. Ignored by F1QTest. |
+| `row` | integer | Top row | Starting row number of frame to use for F1QTest.<br /> Ignored by F1Quiver.<br /> Within frame height. |
+| `erow` | integer | `row + 50` | Ending row number of frame to use for F1QTest.<br /> Ignored by F1Quiver.<br /> Not less than `row` and within frame height. |
+| `gamma` | float | 0.1 | Gamma value to be used for scaling the spectrum in F1QTest.<br /> Ignored by F1Quiver. 1.0 is no scaling. |
+| `uv` | boolean | `false` | Whether planar U and V planes are also to be filtered.<br /> Ignored by F1QTest. |
 
 ### Examples
 
@@ -812,8 +812,8 @@ For input format of RGB or YUV444 all 3 planes are processed. In case of other Y
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. YUY2 not accepted. |
-| — | sets of integers | — | Array of values. For `option = 0`, only 2 values (`from` and `upto`) can be specified. In `option = 1`, 1 to 10 frequencies can be specified. 2 for `option = 0` and 1 to 10 for `option = 1` must be specified. |
+| `clip` | clip | — | Input clip.<br /> YUY2 not accepted. |
+| — | sets of integers | — | Array of values.<br /> For `option = 0`, only 2 values (`from` and `upto`) can be specified.<br /> In `option = 1`,<br /> 1 to 10 frequencies can be specified. 2 for `option = 0` and 1 to 10 for `option = 1` must be specified. |
 | `option` | integer | 0 | Option for clean or limit. 0 or 1. |
 | `span` | integer | 7 | Span in which to examine. 5 to 49. |
 | `limit` | integer | 1 | Limiting %age for `option = 1`. 0 to 99. |
@@ -879,12 +879,12 @@ F2QTest and F2Quiver accept only planar YUV or packed RGB formats. F2QTest uses 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| — | sets of integers | — | Array of values. For F2Quiver, at least one set must be specified. |
+| — | sets of integers | — | Array of values.<br /> For F2Quiver, at least one set must be specified. |
 | `morph` | boolean | `false` | Is this a homomorphic process? |
-| `rescale` | boolean | `false` | Is rescaling of output required? Ignored by F2QTest. |
-| `gamma` | float | 0.05 | Gamma value to be used for spectral display scaling. Ignored by F2Quiver. 1.0 is no scaling. |
-| `uv` | boolean | `false` | Are U and V planes of YUV444 to be filtered? Ignored by F2QTest. |
-| `ham` | boolean | `true` | Is Hamming needed? Ignored by F2QTest. |
+| `rescale` | boolean | `false` | Is rescaling of output required?<br /> Ignored by F2QTest. |
+| `gamma` | float | 0.05 | Gamma value to be used for spectral display scaling.<br /> Ignored by F2Quiver. 1.0 is no scaling. |
+| `uv` | boolean | `false` | Are U and V planes of YUV444 to be filtered?<br /> Ignored by F2QTest. |
+| `ham` | boolean | `true` | Is Hamming needed?<br /> Ignored by F2QTest. |
 | `frad` | float | 30 | Radius of filter in image domain, as %age of the smaller frame dimension. 10 to 50.0. |
 
 ### Examples
@@ -919,7 +919,7 @@ F2Qlimit accepts only planar YUV or packed RGB formats. F2Qlimit filters all 3 c
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| — | sets of 3 integers | — | Array of values. At least one set must be specified. |
+| — | sets of 3 integers | — | Array of values.<br /> At least one set must be specified. |
 | `grid` | int | 10 | Grid size. 1 to 40. |
 | `inner` | int | 1 | Inner size. 0 to 5. |
 
@@ -946,12 +946,12 @@ Alternatively, a user can input their own PSF in text format conforming strictly
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. Must have the fields separated. |
+| `clip` | clip | — | Input clip.<br /> Must have the fields separated. |
 | `psf` | string | `"line"` | Whether the blur is linear as in motion blur, or out-of-focus type, or a PSF given in a text file: `"line"` for linear, `"focus"` for out-of-focus or `"file"` for user-specified. |
-| `x` | integer | 6 | Blur line right-end x coordinate, or radius of focus blur. The line is assumed symmetric about the origin. 2 to 1/8 frame width. |
-| `y` | integer | 2 | Blur line right-end y coordinate. The line is assumed symmetric about the origin. −1/8th to 1/8th frame height. |
-| `spike` | float | 2 | Value of spike to be added. Not implemented yet. |
-| `txt` | string | — | Full path and name of the text file in which the PSF is given. A valid file name must be specified for `psf = "file"`. |
+| `x` | integer | 6 | Blur line right-end x coordinate, or radius of focus blur.<br /> The line is assumed symmetric about the origin. 2 to 1/8 frame width. |
+| `y` | integer | 2 | Blur line right-end y coordinate.<br /> The line is assumed symmetric about the origin. −1/8th to 1/8th frame height. |
+| `spike` | float | 2 | Value of spike to be added.<br /> Not implemented yet. |
+| `txt` | string | — | Full path and name of the text file in which the PSF is given.<br /> A valid file name must be specified for `psf = "file"`. |
 
 ### Examples
 
@@ -987,14 +987,14 @@ Only green colour of RGB formats is used; in case of other formats, the Y plane 
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input reference A clip. Must have the fields separated. |
-| — | clip | — | Input B clip. Must have identical format and dimensions of the A clip. The original documentation gives this row no parameter name. |
+| `clip` | clip | — | Input reference A clip.<br /> Must have the fields separated. |
+| — | clip | — | Input B clip.<br /> Must have identical format and dimensions of the A clip.<br /> The original documentation gives this row no parameter name. |
 | `gamma` | float | 4.0 | Gamma scaling for viewing convenience. |
 | `txt` | boolean | `false` | Whether a correlation text file is to be generated. |
-| `file` | string | — | Full path and name of the text file to be generated. A valid file name must be specified if `txt` is set true. |
-| `sf` | int | 0 | Frame number from which the text file is to be output. Within the video. |
-| `ef` | int | End frame of video | Frame number up to which the text file is to be output. Within the video and not less than `sf`. |
-| `every` | int | `(ef - sf) / 1000 + 1` | Intervals of frames for text output. Ensure not more than 1000 records are output. |
+| `file` | string | — | Full path and name of the text file to be generated.<br /> A valid file name must be specified if `txt` is set true. |
+| `sf` | int | 0 | Frame number from which the text file is to be output.<br /> Within the video. |
+| `ef` | int | End frame of video | Frame number up to which the text file is to be output.<br /> Within the video and not less than `sf`. |
+| `every` | int | `(ef - sf) / 1000 + 1` | Intervals of frames for text output.<br /> Ensure not more than 1000 records are output. |
 
 ### Examples
 
@@ -1040,16 +1040,16 @@ The text file to read for user-input PSF must conform strictly to the following:
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. Must have the fields separated. |
+| `clip` | clip | — | Input clip.<br /> Must have the fields separated. |
 | `psf` | string | `"line"` | Whether the blur is linear as in motion blur, or out-of-focus type, or a PSF given in a text file: `"line"` for linear, `"focus"` for out-of-focus or `"file"`. |
 | `wn` | float | 0.05 | White noise to add. 0.0001 to 0.99. |
-| `x` | integer | 6 | Blur line right-end x coordinate, or radius of focus blur. The line is assumed symmetric about the origin. 2 to 1/8 frame width. |
-| `y` | integer | 2 | Blur line right-end y coordinate. The line is assumed symmetric about the origin. −1/8th to 1/8th frame height. |
+| `x` | integer | 6 | Blur line right-end x coordinate, or radius of focus blur.<br /> The line is assumed symmetric about the origin. 2 to 1/8 frame width. |
+| `y` | integer | 2 | Blur line right-end y coordinate.<br /> The line is assumed symmetric about the origin. −1/8th to 1/8th frame height. |
 | `scale` | float | 1.0 | Scaling to be applied post-processing. 0.01 to 1000000. |
 | `frad` | integer | 30 | Radius of filter in the spatial domain, as %age of the smaller of the frame dimensions. 10 to 50. |
 | `ham` | boolean | `true` | Whether the Hamming function is to be used. |
 | `uv` | boolean | `false` | Whether U, V planes are to be sharpened. |
-| `txt` | string | — | Full path and name of the text file in which the PSF is given. A valid file name must be specified for `psf = "file"`. |
+| `txt` | string | — | Full path and name of the text file in which the PSF is given.<br /> A valid file name must be specified for `psf = "file"`. |
 
 ### Examples
 
@@ -1092,8 +1092,8 @@ Only RGB, Y and YUV444 (no subsampling) formats are processed. Preferably the in
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. RGB, YUV444, Y. |
-| — | clip | — | Heavily blurred clip. Identical format of the input clip. The original documentation gives this row no parameter name. |
+| `clip` | clip | — | Input clip.<br /> RGB, YUV444, Y. |
+| — | clip | — | Heavily blurred clip.<br /> Identical format of the input clip.<br /> The original documentation gives this row no parameter name. |
 | `grid` | integer | 16 | Grid × grid size to be used for detection. 3 to 64. |
 | `thresh` | float | 0.45 | Threshold for distinguishing focus and out of focus. −1.0 to 1.0. |
 
@@ -1138,12 +1138,12 @@ Only RGB, Y and YUV444 (no subsampling) formats are processed. Preferably the in
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. RGB, YUV444, Y. |
-| — | clip | — | Heavily blurred clip. Identical format of the input clip. The original documentation gives this row no parameter name. |
+| `clip` | clip | — | Input clip.<br /> RGB, YUV444, Y. |
+| — | clip | — | Heavily blurred clip.<br /> Identical format of the input clip.<br /> The original documentation gives this row no parameter name. |
 | `grid` | integer | 25 | Circle with grid as radius to be used for detection. 2 to 64. |
 | `thresh` | float | 0.1 | Threshold for distinguishing focus and out of focus. 0 to 1.0. |
-| `rgb` | integer | 7 | If RGB format input, planes to be considered. 1 to 7. Add as required with r = 4, g = 2, b = 1. |
-| `yuv` | integer | 7 | If YUV format input, planes to be considered. 1 to 7. Add as required with y = 4, u = 2, v = 1. |
+| `rgb` | integer | 7 | If RGB format input, planes to be considered. 1 to 7.<br /> Add as required with r = 4, g = 2, b = 1. |
+| `yuv` | integer | 7 | If YUV format input, planes to be considered. 1 to 7.<br /> Add as required with y = 4, u = 2, v = 1. |
 
 `rgb` and `yuv` are bit masks, not counts:
 - `rgb`: add `r = 4`, `g = 2`, `b = 1` for each plane to consider (7 = all three).
@@ -1186,7 +1186,7 @@ RGB, YUY2 and planar formats are supported. In case of RGB, the minimum shift va
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| `jmax` | integer | 32 | Maximum jitter in pixels. Within the clip, > 3. |
+| `jmax` | integer | 32 | Maximum jitter in pixels.<br /> Within the clip, > 3. |
 | `th` | float | 0.25 | Threshold value for detection. 0.005 to 0.5. |
 | `wsyn` | integer | 10 | Sync signal width. 0 to frame width − `jmax`. |
 
@@ -1213,14 +1213,14 @@ RGB, YUY2 and all planar formats and bit depths supported by AviSynth+ (2237+ bu
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| `sf` | integer | 0 | Grid display to start from frame number. Must be within the clip. |
-| `ef` | integer | Last frame of clip | Grid display to end on frame number. Must be within the clip and not less than `sf`. |
-| `lineint` | integer | 10 | Grid line (dotted) interval in pixels. Positive even number, not less than 4. |
+| `sf` | integer | 0 | Grid display to start from frame number.<br /> Must be within the clip. |
+| `ef` | integer | Last frame of clip | Grid display to end on frame number.<br /> Must be within the clip and not less than `sf`. |
+| `lineint` | integer | 10 | Grid line (dotted) interval in pixels.<br /> Positive even number, not less than 4. |
 | `bold` | integer | 5 | Bold line (dashed) at every nth grid line. |
 | `vbold` | integer | 2 | Very bold line (solid) at every nth bold line. |
-| `color` | integer | 0 | Colour of grid line. Specified as RRGGBB. |
-| `bcolor` | integer | `color` | Colour of bold line. Specified as RRGGBB. |
-| `vbcolor` | integer | `color` | Colour of very bold line. Specified as RRGGBB. |
+| `color` | integer | 0 | Colour of grid line.<br /> Specified as RRGGBB. |
+| `bcolor` | integer | `color` | Colour of bold line.<br /> Specified as RRGGBB. |
+| `vbcolor` | integer | `color` | Colour of very bold line.<br /> Specified as RRGGBB. |
 | `grid` | boolean | `true` | Whether grid lines are to be displayed. |
 | `axis` | boolean | `false` | Whether axis lines are to be displayed. |
 
@@ -1252,8 +1252,8 @@ Types of jitter which can be introduced are random and sinusoidal. In case of ra
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
 | `type` | string | `"rand"` | Type of pattern: `"rand"` and `"sine"`. |
-| `jmax` | integer | 32 | Maximum amplitude of jitter. Between 4 and frame width / 4. |
-| `wl` | integer | `height / 8` | Wavelength of sinusoid. Should be between 16 and frame height / 2. |
+| `jmax` | integer | 32 | Maximum amplitude of jitter.<br /> Between 4 and frame width / 4. |
+| `wl` | integer | `height / 8` | Wavelength of sinusoid.<br /> Should be between 16 and frame height / 2. |
 | `speed` | string | `"med"` | Speed of sinusoid moving frame to frame: `"slow"`, `"med"` and `"fast"`. |
 | `density` | string | `"med"` | Density of randomly jittered rows in a frame: `"sparse"`, `"med"` and `"dense"`. |
 
@@ -1284,16 +1284,16 @@ The patterns slowly move in a video if `stat` is set to false (default), otherwi
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
 | `type` | string | `"sine"` | Type of pattern: `"dirac"`, `"circular"`, `"step"`, `"zcos"` and `"sine"`. |
-| `x` | integer | `width / 2` | x coordinate of pattern centre. For dirac, within the frame. Rest, a reasonable value. |
-| `y` | integer | `height / 2` | y coordinate of dirac. Should be in the frame for dirac; other patterns, a reasonable value. |
-| `r` | integer | `width / 8` | Radius of circular pattern. At least part of the circle should be visible. |
-| `wl` | integer | `width / 16` | Wavelength of patterns of step, zcos and sine. A reasonable value. |
+| `x` | integer | `width / 2` | x coordinate of pattern centre.<br /> For dirac, within the frame.<br /> Rest, a reasonable value. |
+| `y` | integer | `height / 2` | y coordinate of dirac.<br /> Should be in the frame for dirac; other patterns, a reasonable value. |
+| `r` | integer | `width / 8` | Radius of circular pattern.<br /> At least part of the circle should be visible. |
+| `wl` | integer | `width / 16` | Wavelength of patterns of step, zcos and sine.<br /> A reasonable value. |
 | `orient` | string | `"circ"` | Orientation of pattern: `"circ"`, `"vert"` and `"hor"`. |
 | `spk` | boolean | `false` | Whether the centre of the “circular” pattern has a spike. |
 | `spike` | floating point | `0.01f` | Spike value. 0.004f to 0.99f. |
 | `overlay` | integer | 90 | Overlay %age of input and pattern. 0 to 99; if 0, the colour value is used. |
 | `stat` | boolean | `false` | Is the pattern static in the video? |
-| `color` | integer | `$ffffff` | Colour of pattern if `overlay = 0`. In RRGGBB format. |
+| `color` | integer | `$ffffff` | Colour of pattern if `overlay = 0`.<br /> In RRGGBB format. |
 
 ### Examples
 
@@ -1321,14 +1321,14 @@ Input formats RGB, YUY2, Y or YUV are acceptable. All bit depths are handled. Th
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. All except half-float formats. |
-| `xo` | int | Frame width / 2 | Image centre x coordinate. Can be outside the frame. |
-| `yo` | int | Frame height / 2 | Image centre y coordinate. Can be outside the frame. |
+| `clip` | clip | — | Input clip.<br /> All except half-float formats. |
+| `xo` | int | Frame width / 2 | Image centre x coordinate.<br /> Can be outside the frame. |
+| `yo` | int | Frame height / 2 | Image centre y coordinate.<br /> Can be outside the frame. |
 | `cint` | int | 50 | Interval between circles. 1 minimum, 10. |
 | `dots` | int | 2 | Density of dots. 1 to 4. |
-| `dim` | float | 0.5 | Dim factor for ease of viewing over the image. Between 0.0 and 1.0. |
-| `color` | integer | `0xffffff` | Colour of dots. In 8-bit RGB format. |
-| `fdia` | integer | Frame width | Diameter of circle to be drawn and highlighted. Between 128 and a value to ensure at least part is in frame. |
+| `dim` | float | 0.5 | Dim factor for ease of viewing over the image.<br /> Between 0.0 and 1.0. |
+| `color` | integer | `0xffffff` | Colour of dots.<br /> In 8-bit RGB format. |
+| `fdia` | integer | Frame width | Diameter of circle to be drawn and highlighted.<br /> Between 128 and a value to ensure at least part is in frame. |
 
 ### StepFilter
 
@@ -1340,7 +1340,7 @@ Horizontal and vertical moving window size for computing statistics can be speci
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. All colour formats. |
+| `clip` | clip | — | Input clip.<br /> All colour formats. |
 | `add` | boolean | `true` | Whether the noise is additive. |
 | `boost` | float | 1.0 | Multiply reference amplitude by this factor. 0.5 to 5.0. |
 | `segmenthor` | integer | 64 | Horizontal segment size. 0 for full frame width, or 16 to width / 2. |

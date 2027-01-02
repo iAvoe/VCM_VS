@@ -37,26 +37,26 @@ The original documentation accepts RGB, YUY2 and planar YUV formats in all AviSy
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Input clip. |
-| `bg` | clip | — | Background clip. If not specified, the original clip is used as background. |
-| `r` | integer | Half of the frame diagonal | Initial radius of the rotating disc. Must be greater than 0. |
-| `angle` | float | 45 | Initial angle of rotation in degrees. No limit. Positive values are clockwise. |
-| `x` | float | `width/2` | Initial x coordinate of the rotation axis. At least part of the disc should be in the frame. |
-| `y` | float | `height/2` | Initial y coordinate of the rotation axis. At least part of the disc should be in the frame. |
-| `q` | integer | 3 (Bicubic) | Interpolation type: 1 nearest neighbour, 2 bilinear, 3 bicubic, 4 Lanczos 6×6 point. |
-| `er` | integer | `r` | End radius of the rotating disc. Must be greater than 0. |
-| `eangle` | float | `angle` | End angle of rotation in degrees. No limit. The original documentation states “-ve clockwise” for this parameter. |
-| `ex` | float | `x` | End x coordinate of the rotation axis. At least part of the disc should be in the frame. |
-| `ey` | float | `y` | End y coordinate of the rotation axis. At least part of the disc should be in the frame. |
-| `lx` | integer | 0 | Initial left x coordinate of the rectangle to display. Should be in the frame. |
-| `rx` | integer | `width - 1` | Initial right x coordinate of the rectangle to display. Should be in the frame. |
-| `ty` | integer | 0 | Initial top y coordinate of the rectangle to display. Should be in the frame. |
-| `by` | integer | `height - 1` | Initial bottom y coordinate of the rectangle to display. Should be in the frame. |
-| `elx` | integer | `lx` | End left x coordinate of the rectangle to display. Should be in the frame. |
-| `rx` | integer | `rx` | End right x coordinate of the rectangle to display, as named in the original documentation. Should be in the frame. |
-| `ety` | integer | `ty` | End top y coordinate of the rectangle to display. Should be in the frame. |
-| `eby` | integer | `by` | End bottom y coordinate of the rectangle to display. Should be in the frame. |
-| `p` | integer | 50 | Location percentile accuracy. Should be 5 to 100. |
-| `p` | integer | 4 | Location precision to be maintained. Should be 2 to 10. The original documentation lists `p` twice, with these two different descriptions and defaults. |
+| `bg` | clip | — | Background clip.<br /> If not specified, the original clip is used as background. |
+| `r` | integer | Half of the frame diagonal | Initial radius of the rotating disc.<br /> Must be greater than 0. |
+| `angle` | float | 45 | Initial angle of rotation in degrees.<br /> No limit.<br /> Positive values are clockwise. |
+| `x` | float | `width/2` | Initial x coordinate of the rotation axis.<br /> At least part of the disc should be in the frame. |
+| `y` | float | `height/2` | Initial y coordinate of the rotation axis.<br /> At least part of the disc should be in the frame. |
+| `q` | integer | 3 (Bicubic) | Interpolation type: 1 nearest neighbour,<br /> 2 bilinear,<br /> 3 bicubic,<br /> 4 Lanczos 6×6 point. |
+| `er` | integer | `r` | End radius of the rotating disc.<br /> Must be greater than 0. |
+| `eangle` | float | `angle` | End angle of rotation in degrees.<br /> No limit.<br /> The original documentation states “-ve clockwise” for this parameter. |
+| `ex` | float | `x` | End x coordinate of the rotation axis.<br /> At least part of the disc should be in the frame. |
+| `ey` | float | `y` | End y coordinate of the rotation axis.<br /> At least part of the disc should be in the frame. |
+| `lx` | integer | 0 | Initial left x coordinate of the rectangle to display.<br /> Should be in the frame. |
+| `rx` | integer | `width - 1` | Initial right x coordinate of the rectangle to display.<br /> Should be in the frame. |
+| `ty` | integer | 0 | Initial top y coordinate of the rectangle to display.<br /> Should be in the frame. |
+| `by` | integer | `height - 1` | Initial bottom y coordinate of the rectangle to display.<br /> Should be in the frame. |
+| `elx` | integer | `lx` | End left x coordinate of the rectangle to display.<br /> Should be in the frame. |
+| `rx` | integer | `rx` | End right x coordinate of the rectangle to display, as named in the original documentation.<br /> Should be in the frame. |
+| `ety` | integer | `ty` | End top y coordinate of the rectangle to display.<br /> Should be in the frame. |
+| `eby` | integer | `by` | End bottom y coordinate of the rectangle to display.<br /> Should be in the frame. |
+| `p` | integer | 50 | Location percentile accuracy.<br /> Should be 5 to 100. |
+| `p` | integer | 4 | Location precision to be maintained.<br /> Should be 2 to 10.<br /> The original documentation lists `p` twice, with these two different descriptions and defaults. |
 | `norm` | boolean | `false` | Whether coordinates are normalised. |
 
 ### Examples
@@ -84,22 +84,22 @@ The original documentation accepts RGB, planar and YUY2 formats for all bit dept
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `clip` | clip | — | Clip to be skewed into a quadrilateral or deskewed into a rectangle. |
-| — | clip | — | Background clip. The original documentation gives this row no parameter name. |
+| — | clip | — | Background clip.<br /> The original documentation gives this row no parameter name. |
 | `resize` | string | `"cubic"` | Resize interpolation to use: `"lanczos"`, `"cubic"`, `"line"` or `"point"`. |
-| `qx` | float | 0 | Q left-top x coordinate. No limit given. |
-| `qy` | float | 0 | Q left-top y coordinate. No limit given. |
-| `qx1` | float | Frame width − 1 | Q right-top x coordinate. No limit given. |
-| `qy1` | float | 0 | Q right-top y coordinate. No limit given. |
-| `qx2` | float | Frame width − 1 | Q right-bottom x coordinate. No limit given. |
-| `qy2` | float | Height − 1 | Q right-bottom y coordinate. No limit given. |
-| `qx3` | float | 0 | Q left-bottom x coordinate. No limit given. |
-| `qy3` | float | Frame height − 1 | Q left-bottom y coordinate. No limit given. |
-| `lx` | float | 0 | R left x coordinate. No limit given. |
-| `rx` | float | Frame width − 1 | R right x coordinate. No limit given. |
-| `ty` | float | 0 | R top y coordinate. No limit given. |
-| `by` | float | Frame height − 1 | R bottom y coordinate. No limit given. |
-| `qr` | boolean | `true` | Whether to convert quadrilateral to rectangle. `true` for Q to R, `false` for R to Q. |
-| `norm` | boolean | `false` | Whether normalised coordinates are specified. `true` for normalised, `false` for real. |
+| `qx` | float | 0 | Q left-top x coordinate.<br /> No limit given. |
+| `qy` | float | 0 | Q left-top y coordinate.<br /> No limit given. |
+| `qx1` | float | Frame width − 1 | Q right-top x coordinate.<br /> No limit given. |
+| `qy1` | float | 0 | Q right-top y coordinate.<br /> No limit given. |
+| `qx2` | float | Frame width − 1 | Q right-bottom x coordinate.<br /> No limit given. |
+| `qy2` | float | Height − 1 | Q right-bottom y coordinate.<br /> No limit given. |
+| `qx3` | float | 0 | Q left-bottom x coordinate.<br /> No limit given. |
+| `qy3` | float | Frame height − 1 | Q left-bottom y coordinate.<br /> No limit given. |
+| `lx` | float | 0 | R left x coordinate.<br /> No limit given. |
+| `rx` | float | Frame width − 1 | R right x coordinate.<br /> No limit given. |
+| `ty` | float | 0 | R top y coordinate.<br /> No limit given. |
+| `by` | float | Frame height − 1 | R bottom y coordinate.<br /> No limit given. |
+| `qr` | boolean | `true` | Whether to convert quadrilateral to rectangle.<br /> `true` for Q to R, `false` for R to Q. |
+| `norm` | boolean | `false` | Whether normalised coordinates are specified.<br /> `true` for normalised, `false` for real. |
 
 ### Examples
 
@@ -172,27 +172,27 @@ On some images, unequal vertical and horizontal distortions are noticeable, as i
 
 | Parameter | Type | Default | Meaning and constraints |
 |---|---|---|---|
-| `clip` | clip | — | Input clip. RGB or planar format only. The original documentation gives this row no parameter name. |
-| `a` | float | 0.005 | Coefficient `a` (xa in independent mode and start value in test mode). Between −0.5 and 0.5. |
-| `b` | float | 0.005 | Coefficient `b` (xb in independent mode and start value in test mode). Between −0.5 and 0.5. |
-| `c` | float | 0.005 | Coefficient `c` (xc in independent mode and start value in test mode). Between −0.5 and 0.5. |
-| `pin` | boolean | `false` | Whether to correct pincushion or barrel distortion. `true` for pin, `false` for barrel. |
-| `vh` | float | 1.0 | Vertical-to-horizontal distortion ratio. Between 0.1 and 10. |
-| `test` | boolean | `false` | Whether in test mode. `true` for test, `false` for normal. |
-| `ea` | float | 0.05 | End value of coefficient `a` in test mode (xea in independent mode). Between −0.5 and 0.5. |
-| `eb` | float | 0.05 | End value of coefficient `b` in test mode (xeb in independent mode). Between −0.5 and 0.5. |
-| `ec` | float | 0.05 | End value of coefficient `c` in test mode (xec in independent mode). Between −0.5 and 0.5. |
-| `nsteps` | integer | 20 | Number of steps for variation (in test mode only). Between 0 and 100. |
-| `frame` | int | 0 | Input frame number for overlay (in test mode only). Within the input clip. |
-| `color` | int | 0 | Colour of dots in test mode and of left-out borders in normal mode. In RRGGBB format. |
-| `ind` | boolean | `false` | Whether x and y have independent coefficients. `true` for independent, `false` for pincushion or barrel. |
-| `ypin` | boolean | `false` | Whether the Y direction has pincushion distortion. `true` for pincushion, `false` for barrel. |
-| `ya` | float | 0.05 | Value of coefficient `ya` (start value in test mode). Between −0.5 and 0.5. |
-| `yb` | float | 0.05 | Value of coefficient `yb` (start value in test mode). Between −0.5 and 0.5. |
-| `yc` | float | 0.05 | Value of coefficient `yc` (start value in test mode). Between −0.5 and 0.5. |
-| `yea` | float | 0.05 | End value of coefficient `ya` (in test mode only). Between −0.5 and 0.5. |
-| `yeb` | float | 0.05 | End value of coefficient `yb` (in test mode only). Between −0.5 and 0.5. |
-| `yec` | float | 0.05 | End value of coefficient `yc` (in test mode only). Between −0.5 and 0.5. |
+| `clip` | clip | — | Input clip.<br /> RGB or planar format only.<br /> The original documentation gives this row no parameter name. |
+| `a` | float | 0.005 | Coefficient `a` (xa in independent mode and start value in test mode).<br /> Between −0.5 and 0.5. |
+| `b` | float | 0.005 | Coefficient `b` (xb in independent mode and start value in test mode).<br /> Between −0.5 and 0.5. |
+| `c` | float | 0.005 | Coefficient `c` (xc in independent mode and start value in test mode).<br /> Between −0.5 and 0.5. |
+| `pin` | boolean | `false` | Whether to correct pincushion or barrel distortion.<br /> `true` for pin, `false` for barrel. |
+| `vh` | float | 1.0 | Vertical-to-horizontal distortion ratio.<br /> Between 0.1 and 10. |
+| `test` | boolean | `false` | Whether in test mode.<br /> `true` for test, `false` for normal. |
+| `ea` | float | 0.05 | End value of coefficient `a` in test mode (xea in independent mode).<br /> Between −0.5 and 0.5. |
+| `eb` | float | 0.05 | End value of coefficient `b` in test mode (xeb in independent mode).<br /> Between −0.5 and 0.5. |
+| `ec` | float | 0.05 | End value of coefficient `c` in test mode (xec in independent mode).<br /> Between −0.5 and 0.5. |
+| `nsteps` | integer | 20 | Number of steps for variation (in test mode only).<br /> Between 0 and 100. |
+| `frame` | int | 0 | Input frame number for overlay (in test mode only).<br /> Within the input clip. |
+| `color` | int | 0 | Colour of dots in test mode and of left-out borders in normal mode.<br /> In RRGGBB format. |
+| `ind` | boolean | `false` | Whether x and y have independent coefficients.<br /> `true` for independent, `false` for pincushion or barrel. |
+| `ypin` | boolean | `false` | Whether the Y direction has pincushion distortion.<br /> `true` for pincushion, `false` for barrel. |
+| `ya` | float | 0.05 | Value of coefficient `ya` (start value in test mode).<br /> Between −0.5 and 0.5. |
+| `yb` | float | 0.05 | Value of coefficient `yb` (start value in test mode).<br /> Between −0.5 and 0.5. |
+| `yc` | float | 0.05 | Value of coefficient `yc` (start value in test mode).<br /> Between −0.5 and 0.5. |
+| `yea` | float | 0.05 | End value of coefficient `ya` (in test mode only).<br /> Between −0.5 and 0.5. |
+| `yeb` | float | 0.05 | End value of coefficient `yb` (in test mode only).<br /> Between −0.5 and 0.5. |
+| `yec` | float | 0.05 | End value of coefficient `yc` (in test mode only).<br /> Between −0.5 and 0.5. |
 
 ### Examples
 

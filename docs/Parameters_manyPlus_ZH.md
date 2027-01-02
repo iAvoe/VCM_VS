@@ -72,7 +72,7 @@ Fan 按水平方向逐行滤波，因此可以处理呈垂直或近垂直排列�
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
 | `edge` | boolean | `true` | 是否保留边缘。 |
-| `span` | integer | 5 | 滤波跨度，3 至 `width / 4` 之间的奇数。 |
+| `span` | integer | 5 | 滤波跨度，<br />3 至 `width / 4` 之间的奇数。 |
 | `uv` | boolean | `true` | 是否同时对 U 和 V 平面滤波。 |
 | `plus` | float | 0.02 | 正向容差，0–0.5。 |
 | `minus` | float | 0.02 | 负向容差，0–0.5。 |
@@ -94,8 +94,8 @@ MBlur 使用线性点扩散函数（PSF，类似线性运动模糊）或圆形 P
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
 | `clip` | clip | — | 输入片段，建议先分场。 |
-| `x` | integer | 5 | 模糊终点 x 坐标，或模糊半径。`"focus"` 模式：2 至较短边长的 1/8；`"line"` 模式：帧宽的 −1/8 至 1/8；`"rect"` 模式：1 至帧宽的 1/8。 |
-| `y` | integer | 5 | 模糊终点 y 坐标。`"line"` 模式：窗口高度的 −1/8 至 1/8；`"rect"` 模式：1 至帧高的 1/8。 |
+| `x` | integer | 5 | 模糊终点 x 坐标，或模糊半径。<br />`"focus"` 模式：2 至较短边长的 1/8；<br />`"line"` 模式：帧宽的 −1/8 至 1/8；<br />`"rect"` 模式：1 至帧宽的 1/8。 |
+| `y` | integer | 5 | 模糊终点 y 坐标。<br />`"line"` 模式：窗口高度的 −1/8 至 1/8；<br />`"rect"` 模式：1 至帧高的 1/8。 |
 | `blur` | string | `"line"` | 模糊类型：`"line"`、`"focus"` 或 `"rect"`。 |
 | `uv` | boolean | `false` | 是否同时处理 U 和 V 平面。 |
 
@@ -176,10 +176,10 @@ last + adm1 + subtract(last, adm1).Levels(125, 1, 135, 0, 255)
 | `sf` | integer | 0 | 指定窗口所在的帧号，须在片段范围内。 |
 | `xgrid` | integer | 5 | 移动网格沿 x 轴的像素数，3–9。 |
 | `ygrid` | integer | `xgrid` | 移动网格沿 y 轴的像素数，3–9。 |
-| `lx` | integer | — | 全局方差计算窗口左边界 x，须在片段内且小于 `rx`。必填。 |
-| `ty` | integer | — | 全局方差计算窗口上边界 y，须在片段内且小于 `by`。必填。 |
-| `wd` | integer | — | 全局方差计算窗口宽度，`lx + wd` 须在帧内。必填。 |
-| `ht` | integer | — | 全局方差计算窗口高度，`ty + ht` 须在帧内。必填。 |
+| `lx` | integer | — | 全局方差计算窗口左边界 x，须在片段内且小于 `rx`。<br />必填。 |
+| `ty` | integer | — | 全局方差计算窗口上边界 y，须在片段内且小于 `by`。<br />必填。 |
+| `wd` | integer | — | 全局方差计算窗口宽度，`lx + wd` 须在帧内。<br />必填。 |
+| `ht` | integer | — | 全局方差计算窗口高度，`ty + ht` 须在帧内。<br />必填。 |
 | `uv` | boolean | `true` | 是否处理 YUY2 和 YUV 格式的 U 和 V 平面。 |
 | `a` | boolean | `false` | 是否处理 RGB 格式的 Alpha 通道。 |
 | `show` | boolean | `false` | 是否以错误信息形式显示方差数值。 |
@@ -213,9 +213,9 @@ minvar(sf = 35, lx = 220, wd = 245, ty = 322, ht = 150, uv = true)
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
 | `opt` | string | `"dilate"` | 处理类型：`"dilate"`、`"erode"`、`"open"`、`"close"` 或 `"median"`。 |
-| `iter` | integer | 1 | 迭代次数，1–6。仅适用于 `dilate` 和 `erode` 选项。 |
+| `iter` | integer | 1 | 迭代次数，1–6。<br />仅适用于 `dilate` 和 `erode` 选项。 |
 | `str` | string | `"square"` | 结构元素：`"square"`、`"plus"`、`"x"`、`"y"`、`"z"`、`"-"`、`"l"`、`"H"` 或 `"file"`。 |
-| `file` | string | — | 含完整路径的文件名。当 `str = "file"` 时必须指定有效路径。 |
+| `file` | string | — | 含完整路径的文件名。<br />当 `str = "file"` 时必须指定有效路径。 |
 
 ### 示例
 
@@ -278,16 +278,16 @@ Neural 假设输入视频的第一帧经过处理后得到了训练片段的第 
 | `txt` | string | `"none"` | 权重处理模式：`"save"`（保存）、`"read"`（读取）或 `"none"`（不保存/读取）。 |
 | `fname` | string | — | 含完整路径的文件名，保存和读取模式须指定有效文件。 |
 | `train` | clip | — | 作为目标的训练片段。 |
-| `xpts` | integer | 3 | 宽度方向的网格点数，1–225。`xpts * ypts` 须在 9–225 之间。 |
-| `ypts` | integer | `xpts` | 高度方向的网格点数，1–225。`xpts * ypts` 须在 9–225 之间。 |
+| `xpts` | integer | 3 | 宽度方向的网格点数，1–225。<br />`xpts * ypts` 须在 9–225 之间。 |
+| `ypts` | integer | `xpts` | 高度方向的网格点数，1–225。<br />`xpts * ypts` 须在 9–225 之间。 |
 | `tlx` | integer | `xpts` | 训练窗口左上角 x 坐标，`xpts / 2 + 1` 至合理值。 |
 | `tty` | integer | `ypts` | 训练窗口上边界 y 坐标，`ypts / 2 + 1` 至合理值。 |
-| `trx` | integer | `width - xpts` | 训练窗口右上角 x 坐标，至合理值（`width - xpts / 2 + 1`）。窗口宽度至少为 100。 |
-| `tby` | integer | `height - ypts` | 训练窗口下边界 y 坐标，至合理值（`height - ypts / 2 + 1`）。窗口高度至少为 100。 |
+| `trx` | integer | `width - xpts` | 训练窗口右上角 x 坐标，至合理值（`width - xpts / 2 + 1`）。<br />窗口宽度至少为 100。 |
+| `tby` | integer | `height - ypts` | 训练窗口下边界 y 坐标，至合理值（`height - ypts / 2 + 1`）。<br />窗口高度至少为 100。 |
 | `iter` | integer | 2000 | 每组初始权重的迭代次数，正整数。 |
 | `wset` | boolean | `false` | 是否使用新种子生成初始权重。 |
 | `bestof` | integer | 1 | 尝试的不同初始权重组数，1–10。 |
-| `rgb` | integer | 1 | RGB 数据训练时使用的颜色通道：0 红，1 绿，2 蓝。 |
+| `rgb` | integer | 1 | RGB 数据训练时使用的颜色通道：0 红，<br />1 绿，<br />2 蓝。 |
 | `tfn` | integer | 0 | 用作输入片段第 0 帧目标的训练片段帧号，须在训练片段范围内。 |
 
 ### 示例
@@ -316,8 +316,8 @@ Neural(a, b, iter = 1000, bestof = 6, wset = false, tty = 100, tlx = 200, trx = 
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
 | `opt` | string | `"both"` | 处理选项：`"salt"`、`"pepper"` 或 `"both"`。 |
-| `uv` | boolean | `true` | 是否处理 UV 平面。`true` 处理，`false` 不处理。 |
-| `avg` | boolean | `true` | 是否用平均值替换。`true` 用平均值；`false` 对盐噪用邻域最大值，对椒噪用邻域最小值。 |
+| `uv` | boolean | `true` | 是否处理 UV 平面。<br />`true` 处理，`false` 不处理。 |
+| `avg` | boolean | `true` | 是否用平均值替换。<br />`true` 用平均值；<br />`false` 对盐噪用邻域最大值，对椒噪用邻域最小值。 |
 | `feedback` | integer | 0 | 处理时的反馈循环次数，仅在 `avg` 为 `true` 时生效，0–10。 |
 
 ### 示例
@@ -347,13 +347,13 @@ ds2 = SaltPepper(ds1, opt = "pepper", UV = true)
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
-| `sh` | integer | 2 | RGB 或 Y 值的锐化因子，−10–10；RGB 格式下 `sh` 与 `sm` 不能同时为 0。建议使用较小值。 |
-| `sm` | integer | 2 | RGB 或 Y 平面的平滑因子，0–10；RGB 格式下 `sh` 与 `sm` 不能同时为 0。 |
+| `sh` | integer | 2 | RGB 或 Y 值的锐化因子，−10–10；<br />RGB 格式下 `sh` 与 `sm` 不能同时为 0。<br />建议使用较小值。 |
+| `sm` | integer | 2 | RGB 或 Y 平面的平滑因子，0–10；<br />RGB 格式下 `sh` 与 `sm` 不能同时为 0。 |
 | `smu` | integer | 2 | U 平面平滑因子（仅限 YUY 和 YV12），0–10。 |
 | `smv` | integer | 2 | V 平面平滑因子（仅限 YUY 和 YV12），0–10。 |
 | `c4` | boolean | `true` | 连通性选项：`true` 使用四邻域，`false` 使用八邻域。 |
-| `useclip` | bool | `false` | 是否使用另一片段进行分割。`true` 使用外部片段，`false` 对同一片段分割并处理。 |
-| `sclip` | clip | — | 当 `useclip` 为 `true` 时用于分割的片段。须为有效片段，且不同于第一个参数。`useclip` 为 `false` 时无需指定。 |
+| `useclip` | bool | `false` | 是否使用另一片段进行分割。<br />`true` 使用外部片段，`false` 对同一片段分割并处理。 |
+| `sclip` | clip | — | 当 `useclip` 为 `true` 时用于分割的片段。<br />须为有效片段，且不同于第一个参数。<br />`useclip` 为 `false` 时无需指定。 |
 
 ### 示例
 
@@ -393,12 +393,12 @@ stackvertical(s1, s2)
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
 | `clip` | clip | — | 输入片段（待调整直方图的片段）。 |
-| — | — | — | 直方图数值表，仅在表格模式下指定。由一系列整数对组成：亮度占最大值的百分比（0–100%，单调递增），以及该亮度下的人口百分比或累计人口百分比（非负；`type = 4` 时须单调递增且最大值为 100%）。 |
-| `type` | integer | 1 | 处理类型：1 均衡化，2 与指定帧匹配，3 与亮度-人口百分比表匹配，4 与亮度-累计人口百分比表匹配。 |
-| `mclip` | clip | 虚拟片段 | 包含匹配图像的片段。`type = 2` 时须指定有效片段。 |
-| `mf` | integer | 0 | 匹配片段中的帧号，须在片段范围内；用于 `type = 2`。 |
+| — | — | — | 直方图数值表，仅在表格模式下指定。<br />由一系列整数对组成：亮度占最大值的百分比（0–100%，单调递增），以及该亮度下的人口百分比或累计人口百分比（非负；<br />`type = 4` 时须单调递增且最大值为 100%）。 |
+| `type` | integer | 1 | 处理类型：1 均衡化，<br />2 与指定帧匹配，<br />3 与亮度-人口百分比表匹配，<br />4 与亮度-累计人口百分比表匹配。 |
+| `mclip` | clip | 虚拟片段 | 包含匹配图像的片段。<br />`type = 2` 时须指定有效片段。 |
+| `mf` | integer | 0 | 匹配片段中的帧号，须在片段范围内；<br />用于 `type = 2`。 |
 | `limit` | integer | 100 | 允许相对于原值变化的最大百分比，1–100。 |
-| `rgb` | integer | 1（绿） | RGB 输入待处理的颜色通道：0 红，1 绿，2 蓝。 |
+| `rgb` | integer | 1（绿） | RGB 输入待处理的颜色通道：0 红，<br />1 绿，<br />2 蓝。 |
 
 ### 示例
 
@@ -487,13 +487,13 @@ Mean(grid = 9, limit = 0.1, uv = false)
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。仅限 RGB、平面 YUV444 或 Y 格式。 |
+| `clip` | clip | — | 输入片段。<br />仅限 RGB、平面 YUV444 或 Y 格式。 |
 | `a` | float | 0.005 | 系数 `a`（独立模式下为 xa，测试模式下为起始值），0.0–0.5。 |
 | `b` | float | 0.005 | 系数 `b`（独立模式下为 xb，测试模式下为起始值），0.0–0.5。 |
 | `c` | float | 0.005 | 系数 `c`（独立模式下为 xc，测试模式下为起始值），0.0–0.5。 |
 | `pin` | boolean | `false` | 校正枕形还是桶形畸变：`true` 为枕形，`false` 为桶形。 |
 | `method` | integer | 1 | 使用的方法：1 或 2。 |
-| `q` | integer | 1 | 插值方案：1 Manipal，2 双线性，3 双三次 4×4，4 Lanczos 6×6。 |
+| `q` | integer | 1 | 插值方案：1 Manipal，<br />2 双线性，<br />3 双三次 4×4，4 Lanczos 6×6。 |
 | `test` | boolean | `false` | 是否启用测试模式：`true` 测试，`false` 正常。 |
 | `dim` | float | 0.5 | 测试模式下的压暗系数，0–1.0。 |
 | `dots` | int | 2 | 测试模式下的点密度，1–4。 |
@@ -536,7 +536,7 @@ Reform 提供两种模式：矩形转四边形，以及四边形转矩形。可�
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
 | `clip` | clip | — | 待扭曲为四边形或矫正为矩形的片段。 |
-| — | clip | — | 用作背景的片段。原文档未给此行命名。 |
+| — | clip | — | 用作背景的片段。<br />原文档未给此行命名。 |
 | `resize` | string | `"cubic"` | 插值方法：`"lanczos"`、`"cubic"`、`"line"` 或 `"point"`。 |
 | `qx` | float | 0 | Q 左上角 x 坐标，无限制。 |
 | `qy` | float | 0 | Q 左上角 y 坐标，无限制。 |
@@ -612,14 +612,14 @@ Turn 围绕指定支点旋转整帧或其中选定部分。支持 AviSynth+ 所�
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
-| `bg` | clip | — | 背景片段。若未指定，则使用原片段作为背景。 |
+| `bg` | clip | — | 背景片段。<br />若未指定，则使用原片段作为背景。 |
 | `r` | integer | 帧对角线的一半 | 旋转圆盘初始半径，须大于 0。 |
 | `angle` | float | 45 | 初始旋转角度（度），无限制，正值为顺时针。 |
 | `x` | float | `width / 2` | 旋转轴初始 x 坐标，圆盘至少需有一部分在帧内。 |
 | `y` | float | `height / 2` | 旋转轴初始 y 坐标，圆盘至少需有一部分在帧内。 |
-| `q` | integer | 3（Bicubic） | 插值类型：1 最近邻，2 双线性 2×2，3 双三次 4×4，4 Lanczos 6×6。 |
+| `q` | integer | 3（Bicubic） | 插值类型：1 最近邻，<br />2 双线性 2×2，<br />3 双三次 4×4，4 Lanczos 6×6。 |
 | `er` | integer | `r` | 旋转圆盘结束半径，须大于 0。 |
-| `eangle` | float | `angle` | 结束旋转角度（度），无限制。原文档标注为“负值为顺时针”。 |
+| `eangle` | float | `angle` | 结束旋转角度（度），无限制。<br />原文档标注为“负值为顺时针”。 |
 | `ex` | float | `x` | 旋转轴结束 x 坐标，圆盘至少需有一部分在帧内。 |
 | `ey` | float | `y` | 旋转轴结束 y 坐标，圆盘至少需有一部分在帧内。 |
 | `lx` | integer | 0 | 显示矩形初始左 x 坐标，须在帧内。 |
@@ -671,18 +671,18 @@ r2：
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。仅限 RGB、平面 YUV444 或 Y 格式。 |
+| `clip` | clip | — | 输入片段。<br />仅限 RGB、平面 YUV444 或 Y 格式。 |
 | `xo` | int | 帧宽 / 2 | 图像中心 x 坐标，可位于帧外。 |
 | `yo` | int | 帧高 / 2 | 图像中心 y 坐标，可位于帧外。 |
-| `q` | int | 1 | 插值类型：1 Manipal 方案，2 双线性，3 双三次，4 Lanczos 6×6。 |
+| `q` | int | 1 | 插值类型：1 Manipal 方案，<br />2 双线性，<br />3 双三次，4 Lanczos 6×6。 |
 | `test` | boolean | `false` | 是否启用测试模式：`true` 测试，`false` 正常。 |
 | `dots` | int | 2 | 测试模式下的点密度，1–4。 |
 | `method` | int | 3 | 校正方案类型，1–5。 |
-| `sqr` | boolean | `true` | 是否使输出适配正方形。仅在鱼眼图像完全位于输入帧内时适用。 |
+| `sqr` | boolean | `true` | 是否使输出适配正方形。<br />仅在鱼眼图像完全位于输入帧内时适用。 |
 | `dim` | float | 0.5 | 测试模式下的图像压暗系数，0.0–1.0。 |
 | `fov` | float | 120 | 镜头视场角（度），40–170。 |
 | `rix` | float | 1.15 | 折射系数，1.0–1.5 之间的正值。 |
-| `frad` | integer | 帧宽 / 2 | 鱼眼图像半径，64 至确保至少部分鱼眼图像位于帧内的数值。 |
+| `frad` | integer | 帧宽 / 2 | 鱼眼图像半径，<br />64 至确保至少部分鱼眼图像位于帧内的数值。 |
 
 ### IFishI
 
@@ -709,17 +709,17 @@ r2：
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。仅限 RGB、平面 YUV444 或 Y 格式。 |
+| `clip` | clip | — | 输入片段。<br />仅限 RGB、平面 YUV444 或 Y 格式。 |
 | `xo` | int | 帧宽 / 2 | 图像中心 x 坐标，可位于帧外。 |
 | `yo` | int | 帧高 / 2 | 图像中心 y 坐标，可位于帧外。 |
-| `q` | int | 1 | 插值类型：1 Manipal 方案，2 双线性，3 双三次，4 Lanczos 6×6。 |
+| `q` | int | 1 | 插值类型：1 Manipal 方案，<br />2 双线性，<br />3 双三次，4 Lanczos 6×6。 |
 | `test` | boolean | `false` | 是否启用测试模式：`true` 测试，`false` 正常。 |
 | `dots` | int | 2 | 测试模式下的点密度，1–4。 |
 | `method` | int | 5 | 校正方案类型，1–10。 |
 | `dim` | float | 0.5 | 测试模式下的图像压暗系数，0.0–1.0。 |
 | `fk` | float | 2.5 | 校正系数，正值，通常在 2.0–3.0 之间。 |
 | `rix` | float | 1.15 | 折射系数，1.0–1.5 之间的正值。 |
-| `fdia` | integer | 帧宽 | 鱼眼图像直径，128 至确保至少部分鱼眼图像位于帧内的数值。 |
+| `fdia` | integer | 帧宽 | 鱼眼图像直径，<br />128 至确保至少部分鱼眼图像位于帧内的数值。 |
 
 ## 频域滤镜
 
@@ -769,13 +769,13 @@ r2：
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。不接受 YUY2。 |
-| — | 整数集合 | — | 数值数组。自定义模式下须为频率与幅度百分比成对的值；标准模式下每个滤波器为 4 个值。`F1QTest` 中可不指定。 |
+| `clip` | clip | — | 输入片段。<br />不接受 YUY2。 |
+| — | 整数集合 | — | 数值数组。<br />自定义模式下须为频率与幅度百分比成对的值；<br />标准模式下每个滤波器为 4 个值。<br />`F1QTest` 中可不指定。 |
 | `custom` | boolean | `false` | 是否为自定义设计滤波器。 |
 | `morph` | boolean | `false` | 是否执行同态滤波。 |
 | `row` | integer | 顶行 | `F1QTest` 使用的起始行号（`F1Quiver` 忽略），须在帧高范围内。 |
 | `erow` | integer | `row + 50` | `F1QTest` 使用的结束行号（`F1Quiver` 忽略），不小于 `row` 且在帧高范围内。 |
-| `gamma` | float | 0.1 | `F1QTest` 中频谱显示缩放的 gamma 值（`F1Quiver` 忽略）。1.0 表示不缩放。 |
+| `gamma` | float | 0.1 | `F1QTest` 中频谱显示缩放的 gamma 值（`F1Quiver` 忽略）。<br />1.0 表示不缩放。 |
 | `uv` | boolean | `false` | 是否同时对平面 U 和 V 平面滤波（`F1QTest` 忽略）。 |
 
 ### 示例
@@ -809,8 +809,8 @@ F1QClean 通过清理或限制频谱来消除噪声。位置频率数组取决�
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。不接受 YUY2。 |
-| — | 整数集合 | — | 数值数组。`option = 0` 时仅能指定 2 个值（起始与结束频率）；`option = 1` 时可指定 1–10 个频率。须按要求提供。 |
+| `clip` | clip | — | 输入片段。<br />不接受 YUY2。 |
+| — | 整数集合 | — | 数值数组。<br />`option = 0` 时仅能指定 2 个值（起始与结束频率）；<br />`option = 1` 时可指定 1–10 个频率。<br />须按要求提供。 |
 | `option` | integer | 0 | 清理或限制选项：0 或 1。 |
 | `span` | integer | 7 | 检查跨度，5–49。 |
 | `limit` | integer | 1 | `option = 1` 时的限制百分比，0–99。 |
@@ -876,10 +876,10 @@ F1QClean(126, 40, option = 0, span = 11)
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
-| — | 整数集合 | — | 数值数组。`F2Quiver` 至少需指定一组。 |
+| — | 整数集合 | — | 数值数组。<br />`F2Quiver` 至少需指定一组。 |
 | `morph` | boolean | `false` | 是否启用同态处理。 |
 | `rescale` | boolean | `false` | 是否需要对输出进行缩放（`F2QTest` 忽略）。 |
-| `gamma` | float | 0.05 | 频谱显示缩放的 gamma 值（`F2Quiver` 忽略）。1.0 为不缩放。 |
+| `gamma` | float | 0.05 | 频谱显示缩放的 gamma 值（`F2Quiver` 忽略）。<br />1.0 为不缩放。 |
 | `uv` | boolean | `false` | 是否对 YUV444 的 U 和 V 平面滤波（`F2QTest` 忽略）。 |
 | `ham` | boolean | `true` | 是否使用 Hamming 窗（`F2QTest` 忽略）。 |
 | `frad` | float | 30 | 图像域内滤波器半径，占帧较短边的百分比，10–50.0。 |
@@ -945,10 +945,10 @@ RGB 格式会处理全部 3 个通道；YUY2 仅模糊亮度（Y）；YUV 格式
 |---|---|---|---|
 | `clip` | clip | — | 输入片段，须已分场。 |
 | `psf` | string | `"line"` | 模糊类型：`"line"`（线性运动模糊）、`"focus"`（焦外模糊）或 `"file"`（文本文件自定义 PSF）。 |
-| `x` | integer | 6 | 模糊线右端 x 坐标或焦外模糊半径。线段假定关于原点对称。2 至帧宽的 1/8。 |
-| `y` | integer | 2 | 模糊线右端 y 坐标。线段假定关于原点对称。帧高的 −1/8 至 1/8。 |
+| `x` | integer | 6 | 模糊线右端 x 坐标或焦外模糊半径。<br />线段假定关于原点对称。<br />2 至帧宽的 1/8。 |
+| `y` | integer | 2 | 模糊线右端 y 坐标。<br />线段假定关于原点对称。<br />帧高的 −1/8 至 1/8。 |
 | `spike` | float | 2 | 待添加的尖峰数值，尚未实现。 |
-| `txt` | string | — | 包含 PSF 的文本文件完整路径与文件名。`psf = "file"` 时须指定有效文件名。 |
+| `txt` | string | — | 包含 PSF 的文本文件完整路径与文件名。<br />`psf = "file"` 时须指定有效文件名。 |
 
 ### 示例
 
@@ -985,10 +985,10 @@ RGB 格式仅使用绿色通道，其他格式使用 Y 平面计算互相关。�
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
 | `clip` | clip | — | 输入参考片段 A，须已分场。 |
-| — | clip | — | 输入片段 B，格式与尺寸须与片段 A 完全一致。原文档未给此行命名。 |
+| — | clip | — | 输入片段 B，格式与尺寸须与片段 A 完全一致。<br />原文档未给此行命名。 |
 | `gamma` | float | 4.0 | 便于观察的 gamma 缩放值。 |
 | `txt` | boolean | `false` | 是否生成互相关结果文本文件。 |
-| `file` | string | — | 生成的文本文件完整路径与文件名。`txt` 为 `true` 时须指定有效文件名。 |
+| `file` | string | — | 生成的文本文件完整路径与文件名。<br />`txt` 为 `true` 时须指定有效文件名。 |
 | `sf` | int | 0 | 文本输出的起始帧号，须在视频范围内。 |
 | `ef` | int | 视频末帧 | 文本输出的结束帧号，须在视频范围内且不小于 `sf`。 |
 | `every` | int | `(ef - sf) / 1000 + 1` | 文本输出的帧间隔，确保输出记录不超过 1000 条。 |
@@ -1040,13 +1040,13 @@ RGB 格式会处理全部 3 个颜色平面；若将 `uv` 设为 `true`，也会
 | `clip` | clip | — | 输入片段，须已分场。 |
 | `psf` | string | `"line"` | 模糊类型：`"line"`（线性运动模糊）、`"focus"`（焦外模糊）或 `"file"`（文本文件 PSF）。 |
 | `wn` | float | 0.05 | 加入的白噪声，0.0001–0.99。 |
-| `x` | integer | 6 | 模糊线右端 x 坐标或焦外模糊半径。线段假定关于原点对称。2 至帧宽的 1/8。 |
-| `y` | integer | 2 | 模糊线右端 y 坐标。线段假定关于原点对称。帧高的 −1/8 至 1/8。 |
+| `x` | integer | 6 | 模糊线右端 x 坐标或焦外模糊半径。<br />线段假定关于原点对称。<br />2 至帧宽的 1/8。 |
+| `y` | integer | 2 | 模糊线右端 y 坐标。<br />线段假定关于原点对称。<br />帧高的 −1/8 至 1/8。 |
 | `scale` | float | 1.0 | 后处理缩放系数，0.01–1000000。 |
 | `frad` | integer | 30 | 空间域内滤波器半径，占帧较短边的百分比，10–50。 |
 | `ham` | boolean | `true` | 是否使用 Hamming 窗。 |
 | `uv` | boolean | `false` | 是否同时锐化 U 和 V 平面。 |
-| `txt` | string | — | 包含 PSF 的文本文件完整路径与文件名。`psf = "file"` 时须指定有效文件名。 |
+| `txt` | string | — | 包含 PSF 的文本文件完整路径与文件名。<br />`psf = "file"` 时须指定有效文件名。 |
 
 ### 示例
 
@@ -1089,8 +1089,8 @@ F2QBokeh 需要一段待制作虚化效果的原片段，以及该片段经过�
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。仅限 RGB、YUV444、Y。 |
-| — | clip | — | 重度模糊片段，格式须与输入片段一致。原文档未给此行命名。 |
+| `clip` | clip | — | 输入片段。<br />仅限 RGB、YUV444、Y。 |
+| — | clip | — | 重度模糊片段，格式须与输入片段一致。<br />原文档未给此行命名。 |
 | `grid` | integer | 16 | 检测所用的网格尺寸（`grid × grid`），3–64。 |
 | `thresh` | float | 0.45 | 区分合焦与失焦的阈值，−1.0–1.0。 |
 
@@ -1135,12 +1135,12 @@ Bokeh 需要一段待制作虚化效果的原片段，以及该片段经过重�
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。仅限 RGB、YUV444、Y。 |
-| — | clip | — | 重度模糊片段，格式须与输入片段一致。原文档未给此行命名。 |
+| `clip` | clip | — | 输入片段。<br />仅限 RGB、YUV444、Y。 |
+| — | clip | — | 重度模糊片段，格式须与输入片段一致。<br />原文档未给此行命名。 |
 | `grid` | integer | 25 | 检测所用圆形区域的半径，2–64。 |
 | `thresh` | float | 0.1 | 区分合焦与失焦的阈值，0–1.0。 |
-| `rgb` | integer | 7 | RGB 输入下参与判断的平面，1–7。按需相加：r = 4，g = 2，b = 1。 |
-| `yuv` | integer | 7 | YUV 输入下参与判断的平面，1–7。按需相加：y = 4，u = 2，v = 1。 |
+| `rgb` | integer | 7 | RGB 输入下参与判断的平面，1–7。<br />按需相加：r = 4，g = 2，b = 1。 |
+| `yuv` | integer | 7 | YUV 输入下参与判断的平面，1–7。<br />按需相加：y = 4，u = 2，v = 1。 |
 
 ### 示例
 
@@ -1181,7 +1181,7 @@ reduceby2()
 | `clip` | clip | — | 输入片段。 |
 | `jmax` | integer | 32 | 最大抖动像素数，须在片段范围内且大于 3。 |
 | `th` | float | 0.25 | 检测阈值，0.005–0.5。 |
-| `wsyn` | integer | 10 | 同步信号宽度，0 至 `帧宽 − jmax`。 |
+| `wsyn` | integer | 10 | 同步信号宽度，<br />0 至 `帧宽 − jmax`。 |
 
 ### 示例
 
@@ -1245,8 +1245,8 @@ Grid(last, 24, 200, grid = false, axis = true)
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
 | `type` | string | `"rand"` | 抖动类型：`"rand"` 或 `"sine"`。 |
-| `jmax` | integer | 32 | 最大抖动幅度，4 至 `帧宽 / 4`。 |
-| `wl` | integer | `height / 8` | 正弦波波长，16 至 `帧高 / 2`。 |
+| `jmax` | integer | 32 | 最大抖动幅度，<br />4 至 `帧宽 / 4`。 |
+| `wl` | integer | `height / 8` | 正弦波波长，<br />16 至 `帧高 / 2`。 |
 | `speed` | string | `"med"` | 正弦波逐帧移动速度：`"slow"`、`"med"` 或 `"fast"`。 |
 | `density` | string | `"med"` | 帧内随机抖动行的密度：`"sparse"`、`"med"` 或 `"dense"`。 |
 
@@ -1277,14 +1277,14 @@ jitter(type = "sine", jmax = 16, wl = 80, speed = "med")
 |---|---|---|---|
 | `clip` | clip | — | 输入片段。 |
 | `type` | string | `"sine"` | 图案类型：`"dirac"`、`"circular"`、`"step"`、`"zcos"` 或 `"sine"`。 |
-| `x` | integer | `width / 2` | 图案中心 x 坐标。`dirac` 须在帧内，其余取合理值。 |
-| `y` | integer | `height / 2` | 图案中心 y 坐标。`dirac` 须在帧内，其余取合理值。 |
+| `x` | integer | `width / 2` | 图案中心 x 坐标。<br />`dirac` 须在帧内，其余取合理值。 |
+| `y` | integer | `height / 2` | 图案中心 y 坐标。<br />`dirac` 须在帧内，其余取合理值。 |
 | `r` | integer | `width / 8` | 圆形图案半径，圆至少需有部分可见。 |
 | `wl` | integer | `width / 16` | `step`、`zcos` 和 `sine` 图案的波长，取合理值。 |
 | `orient` | string | `"circ"` | 图案方向：`"circ"`、`"vert"` 或 `"hor"`。 |
 | `spk` | boolean | `false` | 圆形图案中心是否包含尖峰。 |
 | `spike` | floating point | `0.01f` | 尖峰数值，0.004f–0.99f。 |
-| `overlay` | integer | 90 | 输入画面与图案的叠加百分比，0–99；为 0 时直接使用指定颜色。 |
+| `overlay` | integer | 90 | 输入画面与图案的叠加百分比，0–99；<br />为 0 时直接使用指定颜色。 |
 | `stat` | boolean | `false` | 图案在视频中是否保持静止。 |
 | `color` | integer | `$ffffff` | `overlay = 0` 时的图案颜色，RRGGBB 格式。 |
 
@@ -1314,14 +1314,14 @@ jitter(type = "sine", jmax = 16, wl = 80, speed = "med")
 
 | 参数 | 类型 | 默认值 | 含义与限制 |
 |---|---|---|---|
-| `clip` | clip | — | 输入片段。除半浮点外的所有格式。 |
+| `clip` | clip | — | 输入片段。<br />除半浮点外的所有格式。 |
 | `xo` | int | 帧宽 / 2 | 图像中心 x 坐标，可位于帧外。 |
 | `yo` | int | 帧高 / 2 | 图像中心 y 坐标，可位于帧外。 |
-| `cint` | int | 50 | 同心圆之间的间隔。最小值为 1（原文档末尾另有标注 10）。 |
+| `cint` | int | 50 | 同心圆之间的间隔。<br />最小值为 1（原文档末尾另有标注 10）。 |
 | `dots` | int | 2 | 点密度，1–4。 |
 | `dim` | float | 0.5 | 图像压暗系数（便于观察），0.0–1.0。 |
-| `color` | integer | `0xffffff` | 点颜色，8 位 RGB 格式。 |
-| `fdia` | integer | 帧宽 | 高亮绘制圆的直径，128 至确保至少有部分在帧内的数值。 |
+| `color` | integer | `0xffffff` | 点颜色，<br />8 位 RGB 格式。 |
+| `fdia` | integer | 帧宽 | 高亮绘制圆的直径，<br />128 至确保至少有部分在帧内的数值。 |
 
 ### StepFilter
 
