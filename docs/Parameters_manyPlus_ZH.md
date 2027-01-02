@@ -747,6 +747,18 @@ r2：
 
 本节中的所有函数均在 `MT_SERIALIZED` 状态下运行，并要求环境变量路径（PATH）中包含对应的 FFTW3f DLL（32 位或 64 位）。
 
+> **⚠️——FFTW DLL 的放置位置要求** 
+>
+> 本节函数以裸文件名加载 FFTW DLL（依次尝试 `libfftw3f-3.dll`、`fftw3.dll`、`fftw.dll`），通过 `LoadLibrary` 完成。
+> 
+> Windows 因此只搜索 AviSynth 可执行文件的目录、`System32`/`Windows` 目录和 `PATH`——**不是 `manyPlus.dll` 所在目录**，也不会（在 Safe DLL Search 模式下）搜索当前目录。用绝对路径经 `LoadPlugin` 加载 `manyPlus.dll` 不会把其目录加入 DLL 搜索路径。因此，把 FFTW DLL 放在 `manyPlus.dll` 旁边**并不足够**，调用会失败并报错：
+>
+> ```
+> FreqDomain: Unable load any of libfftw3f-3.dll or fftw.dll or fftw3.dll
+> ```
+>
+> 绕过方法：把与位宽匹配的 FFTW DLL 放在 AviSynth 可执行文件旁边（如 `avs2yuv.exe`），或将其目录加入 `PATH`。
+
 ### F1Quiver / F1QTest
 
 频域滤镜函数要求路径中包含 FFTW3f 32 位 DLL（64 位环境下为 FFTW3f 64 位 DLL）。F1Quiver 在一维频域中逐行对图像滤波。滤波器可为高斯型、巴特沃斯型，或在频域中自定义设计。主要用于滤除呈垂直或近垂直排列的噪声（本质上属于行方向噪声）。

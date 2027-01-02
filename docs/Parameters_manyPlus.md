@@ -749,6 +749,18 @@ These parameters mainly depend upon the lens of the camera, focal length of lens
 
 All functions in this section operate in `MT_SERIALIZED` state and require the FFTW3f DLL (32-bit or 64-bit, as appropriate) to be in the path.
 
+> **⚠️ FFTW DLL placement requirement**
+> 
+> The fequency functions load the FFTW DLL by bare filename (`libfftw3f-3.dll`, then `fftw3.dll`, then `fftw.dll`) via `LoadLibrary`.
+> 
+> Windows therefore searches only the AviSynth executable's directory, `System32`/`Windows`, and `PATH` — **not where `manyPlus.dll` resides**, and (under Safe DLL Search) not the current directory either. Loading `manyPlus.dll` by absolute path via `LoadPlugin` does not add its directory to the DLL search path. Putting the FFTW DLL next to `manyPlus.dll` is therefore **not** sufficient, and the call fails with:
+>
+> ```
+> FreqDomain: Unable load any of libfftw3f-3.dll or fftw.dll or fftw3.dll
+> ```
+>
+> To work around this, place the correctly bit-matched FFTW DLL next to the AviSynth executable (e.g. `avs2yuv.exe`), or add its directory to `PATH`.
+
 ### F1Quiver / F1QTest
 
 The frequency-domain filter functions require the FFTW3f 32-bit DLL or, for 64-bit, the FFTW3f 64-bit DLL, to be in the path. F1Quiver filters the image row by row, in one-dimensional frequency domain. Filters can be either Gaussian, Butterworth, or custom-designed in the frequency domain. Noise that appears vertically or sub-vertically aligned (noise really is row-wise) is filtered.
