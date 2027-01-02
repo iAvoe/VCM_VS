@@ -221,6 +221,15 @@ Suppress row-spectrum peaks over a frequency interval.
 | `fromf`   | int  | 30         | Explicit values must be between `10+span/2` and `245-span/2`. |
 | `upto`    | int  | `502-span` | Explicit values must be between `fromf+span` and `502-span`.  |
 
+> **Scale differs from legacy manyPlus `F1QClean`:** this version uses the full
+> `0–512` Nyquist scale, whereas the legacy AviSynth version used the half scale
+> `0–256` (its `upto` was rejected above `256 - span/2`, with the error
+> “upto value must be less than 256 minus half of span”). To migrate a legacy
+> call, double `from`, `upto` and approximately double `span` — `span` must be
+> an odd integer in `3–63`, so take the odd value nearest to twice the legacy
+> `span`; legacy `span > 31` cannot be reproduced exactly. Copying legacy
+> values unchanged would clean only half the intended frequency range.
+
 ### F1QLimit
 
 Limit selected row-spectrum peaks.
@@ -287,6 +296,15 @@ Each `fspec` triplet is `[horizontal_frequency, vertical_frequency, limit_percen
 - `limit_percent`: 0–99.
 
 The implementation validates the scaled search region during initialization. Its error message describing groups of five is outdated.
+
+> **No `F2QClean`, and no half-scale difference:** unlike `F1QClean`, there is
+> no 2D `F2QClean`; `F2QLimit` is the 2D analogue. Its `fspec` frequency
+> coordinates use the same `0–255` / `−256–255` scale in legacy manyPlus
+> `F2Qlimit` and in this version, so they are **not doubled** when migrating.
+> The difference is `grid`/`inner`: legacy values were used directly as FFT-bin
+> offsets (`grid` 1–40, `inner` 0–5), whereas this version converts them from
+> the 512 scale (`grid` 1–50, `inner` 0–`grid`) and clamps the search/limit
+> windows. Legacy `fspec` allowed at most 12 triplets and `y` only to ±255.
 
 ### F2QBlur
 

@@ -111,6 +111,8 @@ Reading the grouped parameters field by field:
 **Common pitfalls**
 
 - **Scale mismatch**: F1 `frequency` uses the `0–512` row-spectrum scale; F2 uses a 2D coordinate system (in `F2QLimit`, horizontal is `0–255` and vertical is `−256–255`).
+- **Legacy `F1QClean` half scale**: the legacy manyPlus `F1QClean` used `0–256`, rejecting `upto` above `256 - span/2`. The current version uses `0–512` (see `Parameters.md`). Migrate by doubling `from`/`upto` and approximately doubling `span` (nearest odd value, at most 63).
+- **No `F2QClean` half-scale issue**: there is no `F2QClean` in either version; `F2QLimit` is the 2D analogue, and its `fspec` coordinates use the same `0–255` / `−256–255` scale in both versions — do not double them. Only `grid`/`inner` changed meaning (legacy: direct FFT-bin offsets; current: 512-scale values).
 - **Full tuple length**: `F2Quiver` five-tuples must always contain all five fields, even when some fields are unused in the current design.
 - **Outdated error text**: the old `F2QLimit` message stating “five entries per group” is outdated; the current format is triples.
 - **Absolute validation**: `F2QCorr` explicit `cx`/`cy` values are validated by absolute value and stored internally as positive search ranges.

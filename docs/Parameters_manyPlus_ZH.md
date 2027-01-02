@@ -849,6 +849,14 @@ F1QClean 通过清理或限制频谱来消除噪声。位置频率数组取决�
 | `span`   | integer  | 7      | 检查跨度，5–49。                                                                                                            |
 | `limit`  | integer  | 1      | `option = 1` 时的限制百分比，0–99。                                                                                         |
 
+> **频率刻度（仅旧版）**：数值使用半 Nyquist 刻度 `0–256`，而非当前
+> VCM_VS `F1QClean` 的完整 `0–512` 刻度。`option = 0` 时，`upto` 上限为
+> `256 - span/2`（报错文案为 “upto value must be less than 256 minus half of
+> span”），`from` 至少为 `1 + span/2`，且 `upto - from` 至少为 `span/2`；
+> `option = 1` 时每个频率须在 `span/2` 至 `256 - span/2` 之间。迁移到当前
+> VCM_VS 时，应将 `from`/`upto` 翻倍，`span` 约翻倍并取不超过 63 的相邻
+> 奇数；旧版 `span > 31` 无法精确复现。
+
 ### 示例
 
 ```avs
@@ -953,6 +961,12 @@ F2Qlimit 将图像变换至二维频域，在指定位置进行衰减后再变�
 | —       | 3 整数集合 | —      | 数值数组，至少须指定一组。 |
 | `grid`  | int        | 10     | 搜索网格尺寸，1–40。       |
 | `inner` | int        | 1      | 内部衰减区域尺寸，0–5。    |
+
+> **频率刻度（仅旧版）**：`x_frequency` 与 `y_frequency` 使用 `0–255` /
+> `−255–255` 刻度，与当前 VCM_VS `F2QLimit`（`y` 可至 −256）相同——不同于
+> 旧版 `F1QClean`，这些坐标并非半刻度，迁移时**不要翻倍**。`grid` 与
+> `inner` 在旧版直接用作 FFT 频点偏移；当前版本按 512 刻度换算。旧版没有
+> `F2QClean`；`F2Qlimit` 是 `F1QClean` 的二维对应物。
 
 ### 示例
 

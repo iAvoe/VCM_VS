@@ -852,6 +852,16 @@ For input format of RGB or YUV444 all 3 planes are processed. In case of other Y
 | `span`    | integer          | 7       | Span in which to examine. 5 to 49.                                                                                                                                                                                                 |
 | `limit`   | integer          | 1       | Limiting %age for `option = 1`. 0 to 99.                                                                                                                                                                                           |
 
+> **Frequency scale (legacy only):** values use the half-Nyquist scale
+> `0–256`, not the full `0–512` scale used by the current VCM_VS `F1QClean`.
+> For `option = 0`, `upto` must be at most `256 - span/2` (the error message
+> says “upto value must be less than 256 minus half of span”), `from` must be
+> at least `1 + span/2`, and `upto - from` must be at least `span/2`. For
+> `option = 1`, each frequency must lie between `span/2` and `256 - span/2`.
+> When migrating to current VCM_VS, double `from`/`upto` and approximately
+> double `span` (nearest odd value, at most 63; legacy `span > 31` cannot be
+> reproduced exactly).
+
 ### Examples
 
 ```avs
@@ -956,6 +966,14 @@ F2Qlimit accepts only planar YUV or packed RGB formats. F2Qlimit filters all 3 c
 | —         | sets of 3 integers | —       | Array of values.<br /> At least one set must be specified. |
 | `grid`    | int                | 10      | Grid size. 1 to 40.                                        |
 | `inner`   | int                | 1       | Inner size. 0 to 5.                                        |
+
+> **Frequency scale (legacy only):** `x_frequency` and `y_frequency` use the
+> `0–255` / `−255–255` scale, the same scale as the current VCM_VS
+> `F2QLimit` (which allows `y` from −256) — unlike legacy `F1QClean`, these
+> coordinates are **not** on a half scale and must not be doubled when
+> migrating. `grid` and `inner` are used directly as FFT-bin offsets here;
+> the current version instead converts them from the 512 scale. There is no
+> legacy `F2QClean`; `F2Qlimit` is the 2D analogue of `F1QClean`.
 
 ### Examples
 

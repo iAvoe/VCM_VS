@@ -217,6 +217,12 @@
 | `fromf` | int  | 30         | 显式值为 `10+span/2` 至 `245-span/2`。 |
 | `upto`  | int  | `502-span` | 显式值为 `fromf+span` 至 `502-span`。  |
 
+> **与旧版 manyPlus `F1QClean` 的刻度不同**：本版使用完整的 `0–512` Nyquist
+> 刻度，旧版 AviSynth 版本使用半刻度 `0–256`（其 `upto` 超过 `256 - span/2`
+> 时会报 “upto value must be less than 256 minus half of span”）。从旧版迁移时，
+> 应将 `from`、`upto` 翻倍，`span` 约翻倍并取不超过 63 的相邻奇数；旧版
+> `span > 31` 无法精确复现。直接照搬旧版数值只会清理一半目标频率范围。
+
 ### F1QLimit
 
 限制指定的行频谱峰值。
@@ -283,6 +289,13 @@
 - `限制百分比`：0–99。
 
 初始化时还会校验缩放后的搜索区域。报错文案中每组五项的说明已过时。
+
+> **没有 `F2QClean`，也没有半刻度差异**：不同于 `F1QClean`，并不存在二维
+> `F2QClean`；`F2QLimit` 是二维对应物。其 `fspec` 频率坐标在旧版 manyPlus
+> `F2Qlimit` 与本版中都是 `0–255` / `−256–255` 刻度，迁移时**不要翻倍**。
+> 真正不同的是 `grid`/`inner`：旧版直接用作 FFT 频点偏移（`grid` 1–40、
+> `inner` 0–5），本版按 512 刻度换算（`grid` 1–50、`inner` 0–`grid`）并钳制
+> 搜索/限制窗口。旧版 `fspec` 最多 12 组，`y` 仅 ±255。
 
 ### F2QBlur
 
